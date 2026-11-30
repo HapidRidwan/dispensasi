@@ -1,5 +1,5 @@
-const CACHE_NAME = 'dispensasi-v1';
-const ASSETS = ['/', '/manifest.json'];
+const CACHE_NAME = 'dispensasi-v2';
+const ASSETS = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
@@ -17,18 +17,29 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
+
+    const url = new URL(event.request.url);
+    const isStaticAsset = url.origin === self.location.origin && (
+        url.pathname.startsWith('/build/') ||
+        url.pathname.startsWith('/images/') ||
+        url.pathname === '/manifest.json'
+    );
+
+    if (!isStaticAsset || event.request.mode === 'navigate') {
+        return;
+    }
+
     event.respondWith(
         caches.match(event.request).then((cached) => {
-            const fetched = fetch(event.request)
-                .then((response) => {
-                    if (response && response.status === 200 && response.type === 'basic') {
-                        const clone = response.clone();
-                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-                    }
-                    return response;
-                })
-                .catch(() => cached);
-            return cached || fetched;
+            if (cached) return cached;
+
+            return fetch(event.request).then((response) => {
+                if (response && response.status === 200 && response.type === 'basic') {
+                    const clone = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                }
+                return response;
+            });
         })
     );
 });
@@ -43,8 +54,8 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         self.registration.showNotification(data.title || 'Notifikasi', {
             body: data.body || data.message || '',
-            icon: '/icons/icon.svg',
-            badge: '/icons/icon.svg',
+            icon: '/images/icon/icon.png',
+            badge: '/images/icon/icon.png',
         })
     );
 });

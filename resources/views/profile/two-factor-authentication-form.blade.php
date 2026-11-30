@@ -1,4 +1,6 @@
+@php($isConfirmed = (bool) ($this->enabled && ! $showingConfirmation && $this->user->two_factor_confirmed_at))
 <div>
+    <div wire:key="2fa-status-{{ $isConfirmed ? '1' : '0' }}" x-data x-init="$dispatch('two-factor-status', { confirmed: @js($isConfirmed) })" class="hidden"></div>
     <div class="space-y-4">
 
         {{-- Status & instruksi --}}

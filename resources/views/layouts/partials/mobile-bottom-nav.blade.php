@@ -68,15 +68,15 @@
             </span>
             {{ $role === 'guru_piket' ? 'Izin Siswa' : 'Dispensasi' }}
         </a>
-        <a href="{{ route($role === 'guru' ? 'guru.dispensations.create' : ($role === 'guru_piket' ? 'piket.notifications.index' : 'siswa.dispensations.create')) }}"
+        <a href="{{ route($role === 'guru' ? 'guru.dispensations.create' : ($role === 'guru_piket' ? 'piket.permits.create' : 'siswa.dispensations.create')) }}"
            class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-primary transition"
-           aria-current="{{ request()->routeIs($role.'.dispensations.create') ? 'page' : 'false' }}">
+           aria-current="{{ request()->routeIs($role === 'guru_piket' ? 'piket.permits.create' : $role.'.dispensations.create') ? 'page' : 'false' }}">
             <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition hover:bg-primary-dark">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path d="{{ $role === 'guru_piket' ? 'M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' : 'M12 5v14m7-7H5' }}"/>
+                    <path d="M12 5v14m7-7H5"/>
                 </svg>
             </span>
-            {{ $role === 'guru_piket' ? 'Notifikasi' : 'Ajukan' }}
+            {{ $role === 'guru_piket' ? 'Buat Izin' : 'Ajukan' }}
         </a>
         <button type="button" @click="sidebarOpen = !sidebarOpen"
                 aria-controls="app-sidebar"

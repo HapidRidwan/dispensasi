@@ -186,4 +186,79 @@ class RoleAndLetterWorkflowTest extends TestCase
         $this->assertStringStartsWith('SI/SMK/', $service->nextDocumentNumber(Dispensation::KIND_TEACHER_PERMIT));
         $this->assertStringStartsWith('ST/SMK/', $service->nextDocumentNumber(Dispensation::KIND_TEACHER_DUTY));
     }
+
+    public function test_guru_piket_can_create_and_print_student_permit_directly_with_scheduled_teacher_name(): void
+    {
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $teacher = Teacher::where('user_id', $guru->id)->firstOrFail();
+        $student = Student::where('nis', '12001')->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
+
+        $days = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $assignment = TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'day_of_week' => $days[now()->dayOfWeekIso],
+            'start_time' => '07:00',
+            'end_time' => '15:00',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($guruPiket)->get('/piket/permits/create')->assertOk()->assertSee('Buat Surat Izin Siswa');
+
+        $response = $this->actingAs($guruPiket)->post('/piket/permits', [
+            'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
+            'title' => 'Izin Pulang Cepat',
+            'reason' => 'Sakit di sekolah',
+            'date_start' => now()->toDateString(),
+            'time_start' => '10:00',
+            'student_ids' => [$student->id],
+        ]);
+
+        $permit = Dispensation::where('title', 'Izin Pulang Cepat')->firstOrFail();
+        $response->assertRedirect(route('piket.permits.show', $permit));
+
+        $this->assertSame(Dispensation::KIND_STUDENT_PERMIT, $permit->letter_kind);
+        $this->assertSame(Dispensation::STATUS_APPROVED, $permit->status);
+        $this->assertSame($assignment->id, $permit->picket_assignment_id);
+        $this->assertDatabaseHas('dispensation_approvals', [
+            'dispensation_id' => $permit->id,
+            'reviewer_id' => $guruPiket->id,
+            'stage' => 'GURU_PIKET',
+            'status' => 'APPROVED',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $student->user_id,
+            'dispensation_id' => $permit->id,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $guru->id,
+            'dispensation_id' => $permit->id,
+        ]);
+
+        $this->actingAs($guruPiket)
+            ->get(route('dispensations.print', $permit))
+            ->assertOk()
+            ->assertSee('KETERANGAN IZIN')
+            ->assertSee($guru->name)
+            ->assertSee($student->user->name);
+    }
+
+    public function test_guru_piket_cannot_create_student_permit_without_selecting_students(): void
+    {
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
+
+        $this->actingAs($guruPiket)->post('/piket/permits', [
+            'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
+            'title' => 'Tanpa Siswa',
+            'reason' => 'Alasan',
+            'date_start' => now()->toDateString(),
+        ])->assertSessionHasErrors('student_ids');
+
+        $this->assertDatabaseMissing('dispensations', ['title' => 'Tanpa Siswa']);
+    }
 }

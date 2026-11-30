@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Picket;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmPicketPermitRequest;
+use App\Http\Requests\StoreStudentDispensationRequest;
 use App\Models\Dispensation;
+use App\Models\DispensationType;
 use App\Models\Notification;
+use App\Models\Student;
 use App\Models\TeacherAssignment;
 use App\Services\ApprovalService;
+use App\Services\DispensationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -59,6 +63,35 @@ class PermitController extends Controller
             'permits' => $permits,
             'todayPickets' => TeacherAssignment::activePicketsForDate(today()),
         ]);
+    }
+
+    public function create(): View
+    {
+        return view('piket.permits.create', [
+            'types' => DispensationType::query()
+                ->where('category', DispensationType::CATEGORY_STUDENT)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
+            'students' => Student::query()
+                ->with(['user', 'enrollments.class'])
+                ->where('is_active', true)
+                ->orderBy('nis')
+                ->get(),
+            'todayPickets' => TeacherAssignment::activePicketsForDate(today()),
+        ]);
+    }
+
+    public function store(StoreStudentDispensationRequest $request, DispensationService $service): RedirectResponse
+    {
+        $dispensation = $service->createStudentPermit(
+            $request->user(),
+            $request->validated(),
+            $request->file('file'),
+        );
+
+        return redirect()->route('piket.permits.show', $dispensation)
+            ->with('status', 'Surat izin siswa dibuat, disetujui, dan siap dicetak.');
     }
 
     public function show(Dispensation $dispensation): View

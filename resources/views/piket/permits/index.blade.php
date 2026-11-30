@@ -5,6 +5,7 @@
                 <h2 class="text-lg font-semibold text-ink">Daftar Surat Izin Pribadi Siswa</h2>
                 <p class="text-sm text-muted">Konfirmasi pengajuan yang telah disetujui Wali Kelas lalu cetak surat izin.</p>
             </div>
+            <x-ui.button onclick="window.location='{{ route('piket.permits.create') }}'">Buat Surat Izin Siswa</x-ui.button>
         </div>
 
         <div class="flex flex-wrap gap-2 text-sm">

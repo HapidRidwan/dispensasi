@@ -9,15 +9,18 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class TeacherController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $teachers = Teacher::query()
             ->with('user')
-            ->when($request->filled('q'), function ($query) use ($request) {
+            ->when($request->filled('q'), function ($query) use ($request): void {
                 $search = $request->string('q')->trim()->toString();
                 $query->where('nip', 'like', '%'.$search.'%')
                     ->orWhere('position', 'like', '%'.$search.'%')
@@ -54,6 +57,48 @@ class TeacherController extends Controller
         });
 
         return back()->with('status', 'Akun guru dibuat.');
+    }
+
+    public function update(Request $request, Teacher $teacher): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($teacher->user_id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($teacher->user_id)],
+            'password' => ['nullable', 'string', 'min:8'],
+            'nip' => ['nullable', 'string', 'max:50', Rule::unique('teachers', 'nip')->ignore($teacher->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'position' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        DB::transaction(function () use ($data, $teacher): void {
+            $userUpdates = [
+                'name' => $data['name'],
+                'username' => Str::lower($data['username']),
+                'email' => $data['email'] ?: null,
+            ];
+
+            if (! empty($data['password'])) {
+                $userUpdates['password'] = Hash::make($data['password']);
+            }
+
+            $teacher->user->update($userUpdates);
+
+            $teacher->update([
+                'nip' => $data['nip'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'position' => $data['position'] ?? null,
+            ]);
+        });
+
+        return back()->with('status', 'Data guru diperbarui.');
+    }
+
+    public function destroy(Teacher $teacher): RedirectResponse
+    {
+        $teacher->user->delete();
+
+        return back()->with('status', 'Data dan akun guru dihapus.');
     }
 
     public function toggleActive(Teacher $teacher): RedirectResponse

@@ -9,16 +9,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $users = User::query()
             ->when($request->filled('role'), fn ($query) => $query->where('role', $request->string('role')->toString()))
-            ->when($request->filled('q'), function ($query) use ($request) {
+            ->when($request->filled('q'), function ($query) use ($request): void {
                 $search = $request->string('q')->trim()->toString();
-                $query->where(function ($query) use ($search) {
+                $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', '%'.$search.'%')
                         ->orWhere('username', 'like', '%'.$search.'%')
                         ->orWhere('email', 'like', '%'.$search.'%');
@@ -29,6 +30,26 @@ class UserController extends Controller
             ->withQueryString();
 
         return view('admin.users.index', compact('users'));
+    }
+
+    public function staffIndex(Request $request): View
+    {
+        $staff = User::query()
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_GURU_PIKET])
+            ->when($request->filled('role') && in_array($request->string('role')->toString(), [User::ROLE_ADMIN, User::ROLE_GURU_PIKET], true), fn ($query) => $query->where('role', $request->string('role')->toString()))
+            ->when($request->filled('q'), function ($query) use ($request): void {
+                $search = $request->string('q')->trim()->toString();
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('username', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.staff.index', compact('staff'));
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
@@ -42,7 +63,7 @@ class UserController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with('status', 'User dibuat.');
+        return back()->with('status', 'Akun berhasil dibuat.');
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -52,13 +73,34 @@ class UserController extends Controller
             'username' => ['required', 'string', 'max:255', 'unique:users,username,'.$user->id],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'role' => ['required', 'in:admin,guru,guru_piket,siswa'],
+            'password' => ['nullable', 'string', 'min:8'],
         ]);
 
-        $user->update($request->only(['name', 'email', 'role']) + [
+        $updates = [
+            'name' => $request->name,
             'username' => Str::lower($request->username),
-        ]);
+            'email' => $request->email ?: null,
+            'role' => $request->role,
+        ];
 
-        return back()->with('status', 'User diperbarui.');
+        if ($request->filled('password')) {
+            $updates['password'] = Hash::make($request->password);
+        }
+
+        $user->update($updates);
+
+        return back()->with('status', 'Akun diperbarui.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()->id) {
+            return back()->withErrors(['user' => 'Akun yang sedang digunakan tidak dapat dihapus.']);
+        }
+
+        $user->delete();
+
+        return back()->with('status', 'Akun dihapus.');
     }
 
     public function toggleActive(User $user): RedirectResponse

@@ -176,5 +176,15 @@
         })();
     </script>
     @stack('scripts')
+    <script>
+        if ('caches' in window) {
+            caches.delete('dispensasi-v1').catch(() => {});
+        }
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then((registrations) => {
+                registrations.forEach((reg) => reg.update());
+            }).catch(() => {});
+        }
+    </script>
 </body>
 </html>

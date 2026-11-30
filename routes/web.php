@@ -55,15 +55,22 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
     Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
 
+    Route::get('/staff', [UserController::class, 'staffIndex'])->name('staff.index');
+
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::post('/students', [StudentController::class, 'store'])->name('students.store');
+    Route::put('/students/{student}', [StudentController::class, 'update'])->name('students.update');
+    Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
     Route::post('/students/{student}/toggle-active', [StudentController::class, 'toggleActive'])->name('students.toggle-active');
 
     Route::get('/teachers', [TeacherController::class, 'index'])->name('teachers.index');
     Route::post('/teachers', [TeacherController::class, 'store'])->name('teachers.store');
+    Route::put('/teachers/{teacher}', [TeacherController::class, 'update'])->name('teachers.update');
+    Route::delete('/teachers/{teacher}', [TeacherController::class, 'destroy'])->name('teachers.destroy');
     Route::post('/teachers/{teacher}/toggle-active', [TeacherController::class, 'toggleActive'])->name('teachers.toggle-active');
 
     Route::get('/classes', [ClassController::class, 'index'])->name('classes.index');
@@ -108,11 +115,15 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
     Route::post('/school-signatories/{schoolSignatory}/toggle-active', [SchoolSignatoryController::class, 'toggleActive'])->name('school-signatories.toggle-active');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 });
 
 Route::middleware(['auth', 'role:guru_piket'])->prefix('piket')->name('piket.')->group(function () {
     Route::get('/dashboard', [PicketPermitController::class, 'dashboard'])->name('dashboard');
     Route::get('/permits', [PicketPermitController::class, 'index'])->name('permits.index');
+    Route::get('/permits/create', [PicketPermitController::class, 'create'])->name('permits.create');
+    Route::post('/permits', [PicketPermitController::class, 'store'])->name('permits.store');
     Route::get('/permits/{dispensation}', [PicketPermitController::class, 'show'])->name('permits.show');
     Route::post('/permits/{dispensation}/confirm', [PicketPermitController::class, 'confirm'])->name('permits.confirm');
     Route::get('/notifications', [PicketPermitController::class, 'notifications'])->name('notifications.index');

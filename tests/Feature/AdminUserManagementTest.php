@@ -189,4 +189,115 @@ class AdminUserManagementTest extends TestCase
         $response->assertSee('Pak Budi');
         $response->assertDontSee('Andi');
     }
+
+    public function test_sidebar_uses_per_role_management_without_manajemen_user_menu(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+
+        $this->actingAs($admin)->get('/admin/students')
+            ->assertOk()
+            ->assertSee('Staf TU &amp; Piket', false)
+            ->assertDontSee('Manajemen User');
+    }
+
+    public function test_admin_can_update_and_delete_student_directly_from_students_page(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $student = Student::where('nis', '12002')->firstOrFail();
+        $newClass = SchoolClass::where('name', 'XI TKJ 2')->firstOrFail();
+
+        $this->actingAs($admin)->put("/admin/students/{$student->id}", [
+            'name' => 'Budi Diperbarui',
+            'username' => 'budi.baru',
+            'email' => 'budi.baru@sekolah.test',
+            'password' => 'passwordbaru123',
+            'nis' => '12002-REV',
+            'nisn' => '0099887766',
+            'gender' => 'L',
+            'phone' => '08123456789',
+            'address' => 'Sumedang',
+            'class_id' => $newClass->id,
+            'academic_year' => '2026/2027',
+        ])->assertRedirect();
+
+        $student->refresh();
+        $this->assertSame('Budi Diperbarui', $student->user->name);
+        $this->assertSame('budi.baru', $student->user->username);
+        $this->assertSame('12002-REV', $student->nis);
+        $this->assertTrue(Hash::check('passwordbaru123', $student->user->password));
+        $this->assertDatabaseHas('student_enrollments', [
+            'student_id' => $student->id,
+            'class_id' => $newClass->id,
+            'is_active' => true,
+        ]);
+
+        $userId = $student->user_id;
+        $this->actingAs($admin)->delete("/admin/students/{$student->id}")->assertRedirect();
+
+        $this->assertDatabaseMissing('students', ['id' => $student->id]);
+        $this->assertDatabaseMissing('users', ['id' => $userId]);
+    }
+
+    public function test_admin_can_update_and_delete_teacher_directly_from_teachers_page(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teacherUser = User::where('username', 'guru2')->firstOrFail();
+        $teacher = $teacherUser->teacher;
+
+        $this->actingAs($admin)->put("/admin/teachers/{$teacher->id}", [
+            'name' => 'Bu Sari Diperbarui',
+            'username' => 'sari.baru',
+            'email' => 'sari.baru@sekolah.test',
+            'password' => 'gurubaru123',
+            'nip' => '1980002-REV',
+            'phone' => '08111222333',
+            'position' => 'Pembina OSIS',
+        ])->assertRedirect();
+
+        $teacher->refresh();
+        $this->assertSame('Bu Sari Diperbarui', $teacher->user->name);
+        $this->assertSame('sari.baru', $teacher->user->username);
+        $this->assertSame('Pembina OSIS', $teacher->position);
+        $this->assertTrue(Hash::check('gurubaru123', $teacher->user->password));
+
+        $this->actingAs($admin)->delete("/admin/teachers/{$teacher->id}")->assertRedirect();
+
+        $this->assertDatabaseMissing('teachers', ['id' => $teacher->id]);
+        $this->assertDatabaseMissing('users', ['id' => $teacherUser->id]);
+    }
+
+    public function test_admin_can_manage_edit_and_delete_staff_and_piket_without_deleting_self(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $piket = User::where('username', 'piket')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/staff')
+            ->assertOk()
+            ->assertSee('Guru Piket')
+            ->assertDontSee('Andi');
+
+        $this->actingAs($admin)->put("/admin/users/{$piket->id}", [
+            'name' => 'Petugas Piket Harian',
+            'username' => 'piket.harian',
+            'role' => 'guru_piket',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['id' => $piket->id, 'name' => 'Petugas Piket Harian', 'username' => 'piket.harian']);
+
+        // Tidak boleh menghapus akun sendiri
+        $this->actingAs($admin)->delete("/admin/users/{$admin->id}")->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+
+        // Boleh menghapus staf/piket lain
+        $this->actingAs($admin)->delete("/admin/users/{$piket->id}")->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $piket->id]);
+    }
 }

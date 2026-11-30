@@ -77,6 +77,17 @@ class DispensationService
                 $dispensation->update(['status' => Dispensation::STATUS_TEACHER_VERIFIED]);
                 $this->approvals->log($dispensation, $applicant, 'GURU_VERIFY', Dispensation::STATUS_SUBMITTED, $dispensation->status, 'Otomatis terkonfirmasi karena dibuat oleh Guru.');
                 $this->notifications->notifyTeacherVerified($dispensation->fresh());
+            } elseif ($applicant->isGuruPiket()) {
+                $dispensation->approvals()->create([
+                    'reviewer_id' => $applicant->id,
+                    'stage' => 'GURU_PIKET',
+                    'status' => 'APPROVED',
+                    'notes' => 'Dibuat dan disetujui langsung oleh Guru Piket.',
+                    'reviewed_at' => now(),
+                ]);
+                $dispensation->update(['status' => Dispensation::STATUS_APPROVED]);
+                $this->approvals->log($dispensation, $applicant, 'PIKET_APPROVE', Dispensation::STATUS_SUBMITTED, $dispensation->status, 'Surat izin dibuat dan disetujui langsung oleh Guru Piket.');
+                $this->notifications->notifyPicketDecision($dispensation->fresh(['type', 'picketAssignment.teacher.user']), true);
             } else {
                 $this->notifications->notifyStudentSubmitted($dispensation);
             }

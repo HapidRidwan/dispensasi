@@ -94,6 +94,13 @@ class ProfileInformationTest extends TestCase
             ->assertSee('Profil Guru Piket')
             ->assertSee('Guru Piket')
             ->assertSee(route('guru_piket.profile'), false);
+
+        $admin->update(['two_factor_secret' => 'secret', 'two_factor_confirmed_at' => now()]);
+        $confirmedHtml = $this->actingAs($admin)->get(route('admin.profile'))
+            ->assertOk()
+            ->assertSee('twoFactorConfirmed: true', false)
+            ->getContent();
+        $this->assertStringContainsString('two-factor-status', $confirmedHtml);
     }
 
     public function test_admin_profile_route_rejects_a_student_account(): void

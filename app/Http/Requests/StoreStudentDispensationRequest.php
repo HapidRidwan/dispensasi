@@ -24,7 +24,7 @@ class StoreStudentDispensationRequest extends FormRequest
             return true;
         }
 
-        return $user->isGuru() || $user->isAdmin();
+        return $user->isGuru() || $user->isGuruPiket() || $user->isAdmin();
     }
 
     public function rules(): array
@@ -59,7 +59,7 @@ class StoreStudentDispensationRequest extends FormRequest
             'file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
         ];
 
-        if ($this->user()?->isGuru() || $this->user()?->isAdmin()) {
+        if ($this->user()?->isGuru() || $this->user()?->isGuruPiket() || $this->user()?->isAdmin()) {
             $rules['student_ids'] = ['required', 'array', 'min:1'];
             $rules['student_ids.*'] = ['exists:students,id'];
         } elseif ($this->user()?->isSiswa()) {

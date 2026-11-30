@@ -6,7 +6,10 @@
                 <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dashboard Guru Piket</h1>
                 <p class="mt-1.5 text-sm text-muted">Konfirmasi dan cetak surat izin pribadi siswa yang sudah diverifikasi Wali Kelas.</p>
             </div>
-            <x-ui.button onclick="window.location='{{ route('piket.permits.index') }}'">Lihat Semua Surat Izin</x-ui.button>
+            <div class="flex flex-wrap gap-2">
+                <x-ui.button variant="secondary" onclick="window.location='{{ route('piket.permits.index') }}'">Lihat Semua Surat Izin</x-ui.button>
+                <x-ui.button onclick="window.location='{{ route('piket.permits.create') }}'">Buat Surat Izin Siswa</x-ui.button>
+            </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

@@ -59,4 +59,75 @@ class AuthenticationTest extends TestCase
     {
         $this->get('/')->assertRedirect('/login');
     }
+
+    public function test_seeded_guru_piket_can_authenticate_with_username_or_email_in_username_field(): void
+    {
+        $this->seed();
+
+        $this->post('/login', [
+            'username' => 'piket',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->assertAuthenticated();
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'username' => 'piket@sekolah.test',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_stale_intended_url_from_other_role_is_ignored_after_login_and_two_factor_challenge(): void
+    {
+        $this->seed();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update([
+            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        // Simulasikan setelah siswa logout, browser/tab menyentuh /siswa/dashboard sehingga url.intended terisi.
+        $this->actingAs($siswa)->post('/logout')->assertRedirect(route('login'));
+        $this->get('/siswa/dashboard')->assertRedirect('/login');
+
+        // Login sebagai guru -> tidak boleh dilempar ke /siswa/dashboard.
+        $this->post('/login', [
+            'username' => $guru->username,
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->post('/logout')->assertRedirect(route('login'));
+
+        // Ulangi: url.intended = /siswa/dashboard, lalu login sebagai admin yang memakai 2FA.
+        $this->get('/siswa/dashboard')->assertRedirect('/login');
+        $this->post('/login', [
+            'username' => $admin->username,
+            'password' => 'password123',
+        ])->assertRedirect('/two-factor-challenge');
+
+        $this->post('/two-factor-challenge', [
+            'recovery_code' => 'recovery-code-1',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get('/dashboard')->assertRedirect(route('admin.dashboard', absolute: false));
+    }
+
+    public function test_matching_role_intended_url_is_preserved_after_login(): void
+    {
+        $this->seed();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+
+        $this->get('/guru/activities')->assertRedirect('/login');
+
+        $this->post('/login', [
+            'username' => $guru->username,
+            'password' => 'password123',
+        ])->assertRedirect(url('/guru/activities'));
+    }
 }
