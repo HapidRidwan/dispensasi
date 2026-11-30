@@ -1,6 +1,6 @@
 @props(['dataset', 'title', 'description'])
 
-<section id="import-{{ $dataset }}" class="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
+<section id="import-{{ $dataset }}" class="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 transition-all duration-200 hover:border-blue-200 hover:shadow-sm sm:p-5">
     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div class="max-w-xl">
             <h3 class="text-sm font-semibold text-ink">{{ $title }}</h3>

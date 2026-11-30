@@ -15,12 +15,14 @@ class AuthenticationTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertOk();
+        $response->assertSee('<title>Dispensasi - Masuk</title>', false);
+        $response->assertSee('guest-login-skeleton', false);
         $response->assertSee('Username');
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'guru']);
 
         $response = $this->post('/login', [
             'username' => $user->username,
@@ -29,6 +31,10 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+
+        $following = $this->followingRedirects()->get(route('dashboard'));
+        $following->assertOk();
+        $following->assertSee('<title>Dispensasi - Dashboard</title>', false);
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

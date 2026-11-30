@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dispensasi-v2';
+const CACHE_NAME = 'dispensasi-v3';
 const ASSETS = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {

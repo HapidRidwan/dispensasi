@@ -84,16 +84,16 @@
                         $wTeacherPerm = $point['total'] > 0 ? round(($point['teacher_permit'] / $pointTotal) * $point['percentage'], 2) : 0;
                         $wDuty = max(0, $point['percentage'] - $wPermit - $wStudDisp - $wTeacherPerm);
                     @endphp
-                    <div class="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+                    <div class="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-1.5 py-0.5 text-xs transition hover:bg-slate-50/80">
                         <span class="text-right text-muted">{{ $point['label'] }}</span>
                         <div class="flex h-3.5 overflow-hidden rounded-full bg-slate-100">
                             @if($activeTab === \App\Services\ReportService::TAB_TRAFFIC)
-                                <div class="h-full bg-amber-500" style="width: {{ $wPermit }}%" title="Izin Siswa: {{ $point['student_permit'] }}"></div>
-                                <div class="h-full bg-primary" style="width: {{ $wStudDisp }}%" title="Dispensasi Siswa: {{ $point['student_dispensation'] }}"></div>
-                                <div class="h-full bg-emerald-600" style="width: {{ $wTeacherPerm }}%" title="Dispensasi Guru: {{ $point['teacher_permit'] }}"></div>
-                                <div class="h-full bg-violet-600" style="width: {{ $wDuty }}%" title="Surat Tugas: {{ $point['teacher_duty'] }}"></div>
+                                <div class="app-bar-fill h-full bg-amber-500" style="width: {{ $wPermit }}%" title="Izin Siswa: {{ $point['student_permit'] }}"></div>
+                                <div class="app-bar-fill h-full bg-primary" style="width: {{ $wStudDisp }}%" title="Dispensasi Siswa: {{ $point['student_dispensation'] }}"></div>
+                                <div class="app-bar-fill h-full bg-emerald-600" style="width: {{ $wTeacherPerm }}%" title="Dispensasi Guru: {{ $point['teacher_permit'] }}"></div>
+                                <div class="app-bar-fill h-full bg-violet-600" style="width: {{ $wDuty }}%" title="Surat Tugas: {{ $point['teacher_duty'] }}"></div>
                             @else
-                                <div class="h-full bg-primary" style="width: {{ $point['percentage'] }}%"></div>
+                                <div class="app-bar-fill h-full bg-primary" style="width: {{ $point['percentage'] }}%"></div>
                             @endif
                         </div>
                         <span class="text-right font-medium text-ink whitespace-nowrap">

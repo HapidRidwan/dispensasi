@@ -9,7 +9,7 @@
             <input {!! $attributes->merge([
                 'id' => $name,
                 'name' => $name,
-                'class' => 'block w-full rounded-lg border-line pr-12 text-sm focus:border-primary focus:ring-primary/30 '.($error ? 'border-red-300 text-red-900' : ''),
+                'class' => 'block w-full rounded-lg border-line pr-12 text-sm transition duration-200 focus:border-primary focus:ring-primary/30 '.($error ? 'border-red-300 text-red-900' : ''),
             ], $escape = false) !!} x-bind:type="passwordVisible ? 'text' : 'password'">
             <button
                 type="button"
@@ -32,7 +32,7 @@
         <input {!! $attributes->merge([
             'id' => $name,
             'name' => $name,
-            'class' => 'mt-1 block w-full rounded-lg border-line text-sm focus:border-primary focus:ring-primary/30 '.($error ? 'border-red-300 text-red-900' : ''),
+            'class' => 'mt-1 block w-full rounded-lg border-line text-sm transition duration-200 focus:border-primary focus:ring-primary/30 '.($error ? 'border-red-300 text-red-900' : ''),
         ], $escape = false) !!}>
     @endif
     @if($help)

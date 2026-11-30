@@ -21,7 +21,14 @@
                             <option value="{{ $type->id }}" data-other="{{ mb_strtolower(trim($type->name)) === 'lainnya' ? 'true' : 'false' }}" @selected(old('type_id') == $type->id)>{{ $type->name }}</option>
                         @endforeach
                     </x-ui.select>
-                    <div x-show="isOtherType" x-cloak>
+                    <div x-show="isOtherType"
+                         x-transition:enter="transition ease-out duration-250"
+                         x-transition:enter-start="opacity-0 -translate-y-1.5"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-150"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 -translate-y-1.5"
+                         x-cloak>
                         <x-ui.input class="mt-3" label="Nama keperluan lainnya" name="other_type" :value="old('other_type')" x-bind:required="isOtherType" x-bind:disabled="!isOtherType" :error="$errors->first('other_type')" />
                     </div>
                 </div>

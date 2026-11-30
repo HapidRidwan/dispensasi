@@ -31,11 +31,15 @@ Route::middleware([
     'auth',
     config('jetstream.auth_session'),
 ])->group(function () {
-    Route::get('/dashboard', fn () => match (auth()->user()->role) {
-        'guru' => redirect()->route('guru.dashboard'),
-        'guru_piket' => redirect()->route('piket.dashboard'),
-        'siswa' => redirect()->route('siswa.dashboard'),
-        default => redirect()->route('admin.dashboard'),
+    Route::get('/dashboard', function () {
+        session()->reflash();
+
+        return match (auth()->user()->role) {
+            'guru' => redirect()->route('guru.dashboard'),
+            'guru_piket' => redirect()->route('piket.dashboard'),
+            'siswa' => redirect()->route('siswa.dashboard'),
+            default => redirect()->route('admin.dashboard'),
+        };
     })->name('dashboard');
 
     Route::get('/admin/profile', [ProfileController::class, 'show'])->middleware('role:admin')->name('admin.profile');

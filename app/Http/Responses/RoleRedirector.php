@@ -11,6 +11,7 @@ class RoleRedirector
     public static function redirectAfterLogin(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $request->session()->flash('just_logged_in', true);
         $intended = $request->session()->pull('url.intended');
 
         if ($user && is_string($intended) && self::isAllowedIntendedUrl($user, $intended)) {

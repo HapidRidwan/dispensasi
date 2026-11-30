@@ -37,10 +37,10 @@
 
                 <div class="space-y-2" role="img" aria-label="Grafik jumlah dispensasi {{ strtolower($periodLabel) }}">
                     @foreach($trend as $point)
-                        <div class="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-xs">
+                        <div class="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-lg px-1.5 py-0.5 text-xs transition hover:bg-slate-50/80">
                             <span class="text-right text-muted">{{ $point['label'] }}</span>
                             <div class="h-3 overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full rounded-full bg-primary" style="width: {{ $point['percentage'] }}%"></div>
+                                <div class="app-bar-fill h-full rounded-full bg-primary" style="width: {{ $point['percentage'] }}%"></div>
                             </div>
                             <span class="text-right font-medium text-ink">{{ $point['total'] }}</span>
                         </div>
