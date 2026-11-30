@@ -51,7 +51,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username,'.$user->id],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'role' => ['required', 'in:admin,guru,siswa'],
+            'role' => ['required', 'in:admin,guru,guru_piket,siswa'],
         ]);
 
         $user->update($request->only(['name', 'email', 'role']) + [

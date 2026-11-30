@@ -5,7 +5,12 @@
                 <h2 class="text-lg font-semibold text-ink">{{ $dispensation->title }}</h2>
                 <p class="text-sm text-muted">{{ $dispensation->other_type ?: $dispensation->type->name }} · {{ $dispensation->date_start->format('d M Y') }}</p>
             </div>
-            <x-ui.badge :status="$dispensation->status">{{ $dispensation->status }}</x-ui.badge>
+            <div class="flex items-center gap-3">
+                @if(in_array($dispensation->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+                    <a href="{{ route('dispensations.print', $dispensation) }}" target="_blank" class="text-sm font-medium text-primary hover:underline">Cetak Surat</a>
+                @endif
+                <x-ui.badge :status="$dispensation->status">{{ $dispensation->status }}</x-ui.badge>
+            </div>
         </div>
 
         <div class="grid lg:grid-cols-3 gap-6">
@@ -62,9 +67,9 @@
                     </ol>
                 </div>
 
-                @if($dispensation->status === 'SUBMITTED')
+                @if($dispensation->status === 'SUBMITTED' && $dispensation->isStudentPermit())
                     <div class="bg-surface border border-line rounded-xl p-5 space-y-3">
-                        <x-ui.button class="w-full" onclick="document.getElementById('verify-modal').classList.remove('hidden')">Verifikasi</x-ui.button>
+                        <x-ui.button class="w-full" onclick="document.getElementById('verify-modal').classList.remove('hidden')">Konfirmasi Wali Kelas</x-ui.button>
                     </div>
                 @endif
             </div>

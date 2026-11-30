@@ -3,7 +3,7 @@
 <div class="bg-surface border border-line rounded-xl p-5 space-y-3">
     <div>
         <h3 class="text-sm font-semibold text-ink">Penandatangan Dokumen</h3>
-        <p class="text-xs text-muted">Pilih satu atau lebih nama. Daftar dikelola admin.</p>
+        <p class="text-xs text-muted">Pilih satu atau lebih nama. Daftar dikelola Tata Usaha.</p>
     </div>
 
     @forelse($signatories as $signatory)
@@ -18,7 +18,7 @@
             <span>{{ $signatory->position }} — {{ $signatory->name }}</span>
         </label>
     @empty
-        <p class="text-sm text-muted">Belum ada nama penandatangan. Hubungi admin untuk menambahkan daftar.</p>
+        <p class="text-sm text-muted">Belum ada nama penandatangan. Hubungi Tata Usaha untuk menambahkan daftar.</p>
     @endforelse
 
     @error('signatory_ids')

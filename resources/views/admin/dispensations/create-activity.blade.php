@@ -5,8 +5,8 @@
     @endphp
     <div class="max-w-5xl mx-auto space-y-6">
         <div>
-            <h2 class="text-lg font-semibold text-ink">Buat Kegiatan Formal</h2>
-            <p class="text-sm text-muted">Kegiatan lintas kelas yang dibuat admin langsung disetujui dan diinformasikan kepada siswa serta guru terkait.</p>
+            <h2 class="text-lg font-semibold text-ink">Buat Surat Tugas Pendampingan Lomba / Acara</h2>
+            <p class="text-sm text-muted">Surat tugas yang dibuat Tata Usaha langsung disetujui; daftar siswa tercetak pada lampiran terpisah dan masuk ke akun masing-masing siswa.</p>
         </div>
 
         <form method="POST" action="{{ route('admin.activities.store') }}" enctype="multipart/form-data" class="space-y-6">
@@ -35,6 +35,7 @@
                 </div>
                 <x-ui.input label="Lokasi" name="location" :value="old('location')" />
                 <x-ui.input label="Tujuan" name="destination" :value="old('destination')" />
+                <x-ui.input label="Alamat Lengkap" name="address" :value="old('address')" :error="$errors->first('address')" />
                 <x-ui.input label="Deskripsi / Keperluan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
             </div>
 
@@ -69,8 +70,8 @@
             <x-signatory-picker :signatories="$schoolSignatories" />
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                <h3 class="text-sm font-semibold text-ink">Peserta</h3>
-                <x-ui.select label="Pilih Siswa" name="student_ids[]" required multiple class="h-48" :error="$errors->first('student_ids')">
+                <h3 class="text-sm font-semibold text-ink">Peserta Siswa (Opsional — untuk lampiran terpisah &amp; dispensasi akun siswa)</h3>
+                <x-ui.select label="Pilih Siswa" name="student_ids[]" multiple class="h-48" :error="$errors->first('student_ids')">
                     @foreach($students as $student)
                         @php
                             $activeEnrollment = $student->enrollments->first(fn ($enrollment) => $enrollment->is_active);

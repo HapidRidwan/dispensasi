@@ -23,6 +23,10 @@ class NotificationCreated implements ShouldBroadcastNow
             $channels[] = new PrivateChannel('admin');
         }
 
+        if ($this->notification->user && $this->notification->user->role === 'guru_piket') {
+            $channels[] = new PrivateChannel('guru-piket');
+        }
+
         return $channels;
     }
 

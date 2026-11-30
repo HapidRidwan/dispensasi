@@ -12,7 +12,7 @@
                 <div class="flex items-center gap-4">
                     <img src="{{ asset('images/icon/icon.png') }}" alt="" class="h-14 w-14 rounded-2xl border border-white/20 object-cover">
                     <div>
-                        <p class="text-xs font-medium uppercase tracking-[0.18em] text-white/70">Profil {{ ucfirst($user->role) }}</p>
+                        <p class="text-xs font-medium uppercase tracking-[0.18em] text-white/70">Profil {{ $user->roleLabel() }}</p>
                         <h2 class="mt-1 text-xl font-semibold">{{ $user->name }}</h2>
                         <p class="mt-1 text-sm text-white/75">Kelola informasi akun dan keamanan Anda.</p>
                     </div>
@@ -21,6 +21,8 @@
 
             @if($user->role === 'admin')
                 @include('profile.partials.admin')
+            @elseif($user->role === 'guru_piket')
+                @include('profile.partials.guru_piket')
             @elseif($user->role === 'guru')
                 @include('profile.partials.guru', ['teacher' => $teacher])
             @else
@@ -34,8 +36,8 @@
                     <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                 </svg>
                 <div>
-                    <strong>Perhatian:</strong> Akun Admin wajib mengaktifkan dan mengkonfirmasi
-                    Two-Factor Authentication sebelum dapat mengakses area admin.
+                    <strong>Perhatian:</strong> Akun Tata Usaha wajib mengaktifkan dan mengkonfirmasi
+                    Two-Factor Authentication sebelum dapat mengakses area Tata Usaha.
                     Silakan aktifkan 2FA di bagian Keamanan di bawah.
                 </div>
             </div>

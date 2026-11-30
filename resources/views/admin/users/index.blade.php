@@ -3,13 +3,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">Pengguna</h2>
-                <p class="text-sm text-muted">Kelola akun siswa, guru, dan admin.</p>
+                <p class="text-sm text-muted">Kelola akun siswa, guru, guru piket, dan Tata Usaha.</p>
             </div>
             <x-ui.button onclick="document.getElementById('create-user').classList.remove('hidden')">Tambah Pengguna</x-ui.button>
         </div>
 
         <div class="flex flex-wrap gap-2 text-sm">
-            @foreach(['' => 'Semua', 'siswa' => 'Siswa', 'guru' => 'Guru', 'admin' => 'Admin'] as $value => $label)
+            @foreach(['' => 'Semua', 'siswa' => 'Siswa', 'guru' => 'Guru', 'guru_piket' => 'Guru Piket', 'admin' => 'Tata Usaha'] as $value => $label)
                 <a href="{{ route('admin.users.index', $value ? ['role' => $value] : []) }}"
                    class="px-3 py-1.5 rounded-full border {{ request('role') === $value ? 'bg-primary text-white border-primary' : 'border-line text-muted hover:bg-background' }}">{{ $label }}</a>
             @endforeach
@@ -36,7 +36,7 @@
                                 <td class="px-5 py-3 text-ink">{{ $user->name }}</td>
                                 <td class="px-5 py-3 text-muted">{{ $user->username }}</td>
                                 <td class="px-5 py-3 text-muted">{{ $user->email ?: '—' }}</td>
-                                <td class="px-5 py-3 capitalize text-muted">{{ $user->role }}</td>
+                                <td class="px-5 py-3 text-muted">{{ $user->roleLabel() }}</td>
                                 <td class="px-5 py-3">
                                     <span class="inline-flex items-center gap-1.5 text-xs {{ $user->is_active ? 'text-green-700' : 'text-red-600' }}">
                                         <span class="h-1.5 w-1.5 rounded-full {{ $user->is_active ? 'bg-green-500' : 'bg-red-500' }}"></span>
@@ -70,7 +70,8 @@
             <x-ui.select label="Role" name="role" required>
                 <option value="siswa">Siswa</option>
                 <option value="guru">Guru</option>
-                <option value="admin">Admin</option>
+                <option value="guru_piket">Guru Piket</option>
+                <option value="admin">Tata Usaha</option>
             </x-ui.select>
             <x-ui.input label="Password" name="password" type="password" required :error="$errors->first('password')" />
             <div class="flex justify-end gap-3">

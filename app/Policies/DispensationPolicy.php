@@ -14,6 +14,10 @@ class DispensationPolicy
             return true;
         }
 
+        if ($user->isGuruPiket()) {
+            return $dispensation->isStudentPermit();
+        }
+
         if ($dispensation->applicant_user_id === $user->id) {
             return true;
         }
@@ -51,11 +55,16 @@ class DispensationPolicy
 
     public function verify(User $user, Dispensation $dispensation): bool
     {
-        return $user->isGuru();
+        return $user->isGuru() && $dispensation->isStudentPermit() && $this->view($user, $dispensation);
+    }
+
+    public function confirmPicket(User $user, Dispensation $dispensation): bool
+    {
+        return $user->isGuruPiket() && $dispensation->isStudentPermit();
     }
 
     public function review(User $user, Dispensation $dispensation): bool
     {
-        return $user->isAdmin();
+        return $user->isAdmin() && ! $dispensation->isStudentPermit();
     }
 }

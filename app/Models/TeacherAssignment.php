@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -54,5 +55,31 @@ class TeacherAssignment extends Model
             && $this->day_of_week === $days[$date->dayOfWeekIso]
             && (! $this->start_date || $date->greaterThanOrEqualTo($this->start_date))
             && (! $this->end_date || $date->lessThanOrEqualTo($this->end_date));
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public static function activePicketsForDate(CarbonInterface $date): Collection
+    {
+        $days = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $dayName = $days[$date->dayOfWeekIso];
+
+        return self::query()
+            ->with('teacher.user')
+            ->where('assignment_type', self::TYPE_DUTY)
+            ->where('is_active', true)
+            ->where('day_of_week', $dayName)
+            ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $date->toDateString()))
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $date->toDateString()))
+            ->whereHas('teacher', fn ($teacher) => $teacher->where('is_active', true))
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public static function activePicketForDate(CarbonInterface $date): ?self
+    {
+        return self::activePicketsForDate($date)->first();
     }
 }

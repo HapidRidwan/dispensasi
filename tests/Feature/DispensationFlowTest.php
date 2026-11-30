@@ -22,30 +22,35 @@ class DispensationFlowTest extends TestCase
         $this->seed();
     }
 
-    public function test_siswa_can_create_own_dispensation(): void
+    public function test_siswa_can_create_own_personal_permit(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
 
         $this->actingAs($siswa)->post('/siswa/dispensations', [
             'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
             'title' => 'Sakit',
             'reason' => 'Demam',
             'date_start' => now()->toDateString(),
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('dispensations', ['title' => 'Sakit', 'status' => 'SUBMITTED']);
+        $this->assertDatabaseHas('dispensations', [
+            'title' => 'Sakit',
+            'letter_kind' => Dispensation::KIND_STUDENT_PERMIT,
+            'status' => Dispensation::STATUS_SUBMITTED,
+        ]);
 
         // Notifikasi ke guru wali kelas
-        $guru = User::where('email', 'guru@sekolah.test')->first();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
         $this->assertDatabaseHas('notifications', ['user_id' => $guru->id]);
     }
 
-    public function test_siswa_dispensation_always_uses_own_student(): void
+    public function test_siswa_personal_permit_always_uses_own_student(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $other = Student::where('user_id', '!=', $siswa->id)->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $other = Student::where('user_id', '!=', $siswa->id)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
 
         $this->actingAs($siswa)->post('/siswa/dispensations', [
             'type_id' => $type->id,
@@ -55,69 +60,139 @@ class DispensationFlowTest extends TestCase
             'student_ids' => [$other->id],
         ]);
 
-        $d = Dispensation::latest()->first();
+        $d = Dispensation::latest()->firstOrFail();
         $this->assertEquals([$siswa->student->id], $d->recipients()->pluck('student_id')->all());
     }
 
-    public function test_guru_can_verify_student_dispensation_and_admin_approves(): void
+    public function test_guru_verifies_student_permit_and_guru_piket_confirms_and_prints_with_scheduled_teacher(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $teacher = Teacher::where('user_id', $guru->id)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
 
-        $this->actingAs($siswa)->post('/siswa/dispensations', [
-            'type_id' => $type->id, 'title' => 'Izin', 'reason' => 'Urusan keluarga', 'date_start' => now()->toDateString(),
+        $days = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $assignment = TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'day_of_week' => $days[now()->dayOfWeekIso],
+            'start_time' => '07:00',
+            'end_time' => '15:00',
+            'is_active' => true,
         ]);
 
-        $d = Dispensation::latest()->first();
-        $guru = User::where('email', 'guru@sekolah.test')->first();
+        $this->actingAs($siswa)->post('/siswa/dispensations', [
+            'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
+            'title' => 'Izin Keluarga',
+            'reason' => 'Urusan keluarga mendadak',
+            'date_start' => now()->toDateString(),
+        ]);
+
+        $d = Dispensation::latest()->firstOrFail();
+        $this->actingAs($siswa)->get(route('dispensations.print', $d))->assertNotFound();
 
         $this->actingAs($guru)->post("/guru/dispensations/{$d->id}/verify", ['approved' => true])
             ->assertRedirect();
 
-        $this->assertEquals('TEACHER_VERIFIED', $d->fresh()->status);
+        $this->assertEquals(Dispensation::STATUS_TEACHER_VERIFIED, $d->fresh()->status);
+        $this->assertDatabaseHas('notifications', ['user_id' => $guruPiket->id, 'dispensation_id' => $d->id]);
 
-        $admin = User::where('email', 'admin@sekolah.test')->first();
+        // Tata Usaha tidak mengonfirmasi surat izin pribadi siswa
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
         $this->actingAs($admin)->post("/admin/dispensations/{$d->id}/approve", ['notes' => 'OK'])
+            ->assertForbidden();
+
+        // Guru Piket mengonfirmasi dan mencetak
+        $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $d), ['approved' => 1])
             ->assertRedirect();
 
-        $this->assertEquals('APPROVED', $d->fresh()->status);
-        $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'new_status' => 'APPROVED']);
+        $d->refresh();
+        $this->assertEquals(Dispensation::STATUS_APPROVED, $d->status);
+        $this->assertSame($assignment->id, $d->picket_assignment_id);
+        $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'new_status' => Dispensation::STATUS_APPROVED]);
+
+        $this->flushSession();
+        $this->actingAs($guruPiket)
+            ->get(route('dispensations.print', $d))
+            ->assertOk()
+            ->assertSee('KETERANGAN IZIN')
+            ->assertSee($guru->name)
+            ->assertSee('KELUAR');
+
+        $this->flushSession();
+        $this->actingAs($siswa)
+            ->get(route('dispensations.print', $d))
+            ->assertOk()
+            ->assertSee('KETERANGAN IZIN')
+            ->assertSee($guru->name);
     }
 
-    public function test_admin_rejection_requires_reason(): void
+    public function test_picket_and_admin_rejection_require_reason(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $studentType = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
 
         $this->actingAs($siswa)->post('/siswa/dispensations', [
-            'type_id' => $type->id, 'title' => 'Izin', 'reason' => 'X', 'date_start' => now()->toDateString(),
+            'type_id' => $studentType->id, 'title' => 'Izin', 'reason' => 'X', 'date_start' => now()->toDateString(),
         ]);
 
-        $d = Dispensation::latest()->first();
-        $admin = User::where('email', 'admin@sekolah.test')->first();
+        $permit = Dispensation::latest()->firstOrFail();
+        $this->actingAs($guru)->post("/guru/dispensations/{$permit->id}/verify", ['approved' => true]);
+
+        $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $permit), ['approved' => 0])
+            ->assertSessionHasErrors('notes');
+
+        $activityType = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        $this->actingAs($siswa)->post('/siswa/student-dispensations', [
+            'type_id' => $activityType->id, 'title' => 'Lomba', 'reason' => 'Ikut lomba', 'date_start' => now()->toDateString(),
+        ]);
+        $dispensation = Dispensation::where('title', 'Lomba')->firstOrFail();
+
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
 
-        $this->actingAs($admin)->post("/admin/dispensations/{$d->id}/reject", [])
+        $this->actingAs($admin)->post("/admin/dispensations/{$dispensation->id}/reject", [])
             ->assertSessionHasErrors('notes');
     }
 
-    public function test_guru_can_create_dispensation_for_students_directly_to_admin(): void
+    public function test_guru_created_student_permit_is_automatically_confirmed_and_sent_to_picket(): void
     {
-        $guru = User::where('email', 'guru@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
         $students = Student::limit(2)->pluck('id');
 
         $this->actingAs($guru)->post('/guru/dispensations', [
-            'type_id' => $type->id, 'title' => 'Izin Rombel', 'reason' => 'Kegiatan', 'date_start' => now()->toDateString(), 'student_ids' => $students->all(),
+            'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
+            'title' => 'Izin Rombel',
+            'reason' => 'Keperluan mendadak',
+            'date_start' => now()->toDateString(),
+            'student_ids' => $students->all(),
         ])->assertRedirect();
 
-        $d = Dispensation::latest()->first();
-        $this->assertEquals('ADMIN_REVIEW', $d->status);
+        $d = Dispensation::latest()->firstOrFail();
+        $this->assertEquals(Dispensation::KIND_STUDENT_PERMIT, $d->letter_kind);
+        $this->assertEquals(Dispensation::STATUS_TEACHER_VERIFIED, $d->status);
         $this->assertCount(2, $d->recipients);
+        $this->assertDatabaseHas('dispensation_approvals', [
+            'dispensation_id' => $d->id,
+            'reviewer_id' => $guru->id,
+            'stage' => 'GURU',
+            'status' => 'APPROVED',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $guruPiket->id,
+            'dispensation_id' => $d->id,
+        ]);
     }
 
-    public function test_admin_can_add_a_student_category_and_create_an_approved_dispensation_for_students(): void
+    public function test_admin_can_add_an_activity_category_and_create_an_approved_student_dispensation(): void
     {
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
@@ -126,34 +201,35 @@ class DispensationFlowTest extends TestCase
         $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
 
         $this->actingAs($admin)->post('/admin/dispensation-types', [
-            'name' => 'Keperluan Khusus',
-            'category' => DispensationType::CATEGORY_STUDENT,
-            'description' => 'Kategori dispensasi tambahan.',
+            'name' => 'Kejuaraan Khusus',
+            'category' => DispensationType::CATEGORY_ACTIVITY,
+            'description' => 'Kategori dispensasi kegiatan tambahan.',
         ])->assertRedirect();
 
-        $type = DispensationType::where('name', 'Keperluan Khusus')->firstOrFail();
+        $type = DispensationType::where('name', 'Kejuaraan Khusus')->firstOrFail();
         $this->assertDatabaseHas('dispensation_types', [
             'id' => $type->id,
-            'category' => DispensationType::CATEGORY_STUDENT,
+            'category' => DispensationType::CATEGORY_ACTIVITY,
             'is_active' => true,
         ]);
 
-        $this->actingAs($admin)->get('/admin/dispensations/create')->assertOk()->assertSee('Keperluan Khusus');
+        $this->actingAs($admin)->get('/admin/dispensations/create')->assertOk()->assertSee('Kejuaraan Khusus');
         $response = $this->actingAs($admin)->post('/admin/dispensations', [
             'type_id' => $type->id,
-            'title' => 'Dispensasi Khusus',
-            'reason' => 'Keperluan sekolah.',
+            'title' => 'Dispensasi Lomba Khusus',
+            'reason' => 'Mengikuti kejuaraan sekolah.',
             'date_start' => now()->toDateString(),
             'student_ids' => [$student->id],
         ]);
 
-        $dispensation = Dispensation::where('title', 'Dispensasi Khusus')->firstOrFail();
+        $dispensation = Dispensation::where('title', 'Dispensasi Lomba Khusus')->firstOrFail();
 
         $response->assertRedirect(route('admin.dispensations.show', $dispensation));
         $this->assertDatabaseHas('dispensations', [
             'id' => $dispensation->id,
             'applicant_user_id' => $admin->id,
             'type_id' => $type->id,
+            'letter_kind' => Dispensation::KIND_STUDENT_DISPENSATION,
             'status' => Dispensation::STATUS_APPROVED,
         ]);
         $this->assertDatabaseHas('dispensation_recipients', [
@@ -175,21 +251,20 @@ class DispensationFlowTest extends TestCase
             'dispensation_id' => $dispensation->id,
         ]);
 
-        $this->actingAs($guru)->get('/guru/dispensations')->assertOk()->assertSee('Dispensasi Khusus');
-        $this->actingAs($studentUser)->get('/siswa/dispensations')->assertOk()->assertSee('Dispensasi Khusus');
-        $this->actingAs($guru)->get('/guru/dashboard')->assertOk()->assertSee('Dispensasi Khusus');
-        $this->actingAs($studentUser)->get('/siswa/dashboard')->assertOk()->assertSee('Dispensasi Khusus');
+        $this->actingAs($guru)->get('/guru/dispensations')->assertOk()->assertSee('Dispensasi Lomba Khusus');
+        $this->actingAs($studentUser)->get('/siswa/dispensations')->assertOk()->assertSee('Dispensasi Lomba Khusus');
+        $this->actingAs($studentUser)->get('/siswa/dashboard')->assertOk()->assertSee('Dispensasi Lomba Khusus');
     }
 
-    public function test_admin_cannot_create_a_student_dispensation_with_an_activity_type(): void
+    public function test_admin_cannot_create_a_student_dispensation_with_a_personal_permit_type(): void
     {
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
-        $activityType = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        $permitType = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
         $student = Student::firstOrFail();
 
         $this->actingAs($admin)->post('/admin/dispensations', [
-            'type_id' => $activityType->id,
+            'type_id' => $permitType->id,
             'title' => 'Jenis Tidak Sesuai',
             'reason' => 'Alasan.',
             'date_start' => now()->toDateString(),
@@ -224,6 +299,7 @@ class DispensationFlowTest extends TestCase
         $this->assertDatabaseHas('dispensations', [
             'id' => $dispensation->id,
             'type_id' => $type->id,
+            'letter_kind' => Dispensation::KIND_TEACHER_DUTY,
             'status' => Dispensation::STATUS_APPROVED,
         ]);
         $this->assertDatabaseHas('dispensation_approvals', [
@@ -246,8 +322,8 @@ class DispensationFlowTest extends TestCase
 
     public function test_guru_can_create_formal_activity_with_cross_class_students_and_responsible(): void
     {
-        $guru = User::where('email', 'guru@sekolah.test')->first();
-        $type = DispensationType::where('category', 'ACTIVITY')->first();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $type = DispensationType::where('category', 'ACTIVITY')->firstOrFail();
         $students = Student::pluck('id')->all();
         $otherTeacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
         $otherTeacher = Teacher::where('user_id', $otherTeacherUser->id)->firstOrFail();
@@ -264,28 +340,45 @@ class DispensationFlowTest extends TestCase
             ],
         ])->assertRedirect();
 
-        $d = Dispensation::latest()->first();
+        $d = Dispensation::latest()->firstOrFail();
         $this->assertCount(4, $d->recipients);
         $this->assertCount(2, $d->responsibles);
+        $this->assertEquals(Dispensation::KIND_TEACHER_DUTY, $d->letter_kind);
         $this->assertEquals('ADMIN_REVIEW', $d->status);
         $this->actingAs($guru)->get('/guru/activities')->assertOk()->assertSee('Lomba Robotik');
 
-        // Wali kelas, guru penanggung jawab, dan siswa terkait menerima notifikasi.
-        $admin = User::where('email', 'admin@sekolah.test')->first();
+        // Tata Usaha menyetujui -> semua siswa & guru pembimbing menerima notifikasi dan siswa bisa mencetak surat dispensasi perorangan
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
         $this->actingAs($admin)->post("/admin/dispensations/{$d->id}/approve", []);
 
         $this->assertDatabaseHas('notifications', ['user_id' => $otherTeacherUser->id, 'dispensation_id' => $d->id]);
         foreach ($students as $sid) {
-            $student = Student::find($sid);
+            $student = Student::findOrFail($sid);
             $this->assertDatabaseHas('notifications', ['user_id' => $student->user_id, 'dispensation_id' => $d->id]);
         }
+
+        // Cetak Surat Tugas oleh Guru: menampilkan SURAT TUGAS + LAMPIRAN DAFTAR SISWA PESERTA
+        $this->flushSession();
+        $this->actingAs($guru)->get(route('dispensations.print', $d))
+            ->assertOk()
+            ->assertSee('SURAT TUGAS')
+            ->assertSee('LAMPIRAN DAFTAR SISWA PESERTA');
+
+        // Cetak oleh salah satu Siswa: tampil sebagai Surat Dispensasi Perorangan siswa tersebut
+        $targetStudent = Student::where('nis', '12004')->firstOrFail();
+        $this->flushSession();
+        $this->actingAs($targetStudent->user)->get(route('dispensations.print', $d))
+            ->assertOk()
+            ->assertSee('Dispensasi Kegiatan Siswa')
+            ->assertSee($targetStudent->user->name)
+            ->assertDontSee('LAMPIRAN DAFTAR SISWA PESERTA');
     }
 
     public function test_homeroom_teacher_found_via_enrollment(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $guru = User::where('email', 'guru@sekolah.test')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
 
         $classId = $siswa->student->enrollments()->where('is_active', true)->first()->class_id;
         $this->assertTrue(
@@ -295,8 +388,8 @@ class DispensationFlowTest extends TestCase
 
     public function test_notifications_created_for_correct_receivers(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $type = DispensationType::where('category', 'STUDENT')->firstOrFail();
 
         $this->actingAs($siswa)->post('/siswa/dispensations', [
             'type_id' => $type->id, 'title' => 'N', 'reason' => 'R', 'date_start' => now()->toDateString(),
@@ -307,18 +400,18 @@ class DispensationFlowTest extends TestCase
 
     public function test_audit_log_created_on_status_changes(): void
     {
-        $siswa = User::where('email', 'siswa@sekolah.test')->first();
-        $type = DispensationType::where('category', 'STUDENT')->first();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $type = DispensationType::where('category', 'STUDENT')->firstOrFail();
 
         $this->actingAs($siswa)->post('/siswa/dispensations', [
             'type_id' => $type->id, 'title' => 'L', 'reason' => 'R', 'date_start' => now()->toDateString(),
         ]);
 
-        $d = Dispensation::latest()->first();
+        $d = Dispensation::latest()->firstOrFail();
         $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'action' => 'CREATED']);
     }
 
-    public function test_siswa_can_submit_a_custom_dispensation_type(): void
+    public function test_siswa_can_submit_a_custom_permit_type(): void
     {
         $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
         $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)
@@ -341,7 +434,7 @@ class DispensationFlowTest extends TestCase
         ]);
     }
 
-    public function test_siswa_must_name_a_custom_dispensation_type(): void
+    public function test_siswa_must_name_a_custom_permit_type(): void
     {
         $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
         $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)
@@ -381,116 +474,5 @@ class DispensationFlowTest extends TestCase
             'type_id' => $type->id,
             'other_type' => 'Olimpiade sains',
         ]);
-
-    }
-
-    public function test_admin_cannot_assign_a_picket_teacher_outside_the_dispensation_day(): void
-    {
-        $this->seed();
-        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
-        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
-        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
-        $student = Student::where('nis', '12001')->firstOrFail();
-        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
-        $assignment = TeacherAssignment::create([
-            'teacher_id' => $teacher->id,
-            'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'day_of_week' => 'Senin',
-            'start_time' => '07:00',
-            'end_time' => '15:00',
-            'is_active' => true,
-        ]);
-
-        $this->actingAs($admin)->post('/admin/dispensations', [
-            'type_id' => $type->id,
-            'title' => 'Izin Selasa',
-            'reason' => 'Keperluan pribadi.',
-            'date_start' => '2026-10-27',
-            'student_ids' => [$student->id],
-            'picket_assignment_id' => $assignment->id,
-        ])->assertSessionHasErrors('picket_assignment_id');
-
-        $this->assertDatabaseMissing('dispensations', ['title' => 'Izin Selasa']);
-    }
-
-    public function test_admin_can_create_a_personal_permit_with_matching_picket_schedule(): void
-    {
-        $this->seed();
-        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
-        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
-        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
-        $student = Student::where('nis', '12001')->firstOrFail();
-        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
-        $days = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-        $assignment = TeacherAssignment::create([
-            'teacher_id' => $teacher->id,
-            'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'day_of_week' => $days[now()->dayOfWeekIso],
-            'start_time' => '07:00',
-            'end_time' => '15:00',
-            'is_active' => true,
-        ]);
-
-        $response = $this->actingAs($admin)->post('/admin/dispensations', [
-            'type_id' => $type->id,
-            'title' => 'Keperluan Pribadi',
-            'reason' => 'Mengurus keperluan pribadi.',
-            'date_start' => now()->toDateString(),
-            'permit_direction' => 'MASUK',
-            'student_ids' => [$student->id],
-            'picket_assignment_id' => $assignment->id,
-        ]);
-
-        $dispensation = Dispensation::where('title', 'Keperluan Pribadi')->firstOrFail();
-        $response->assertRedirect(route('admin.dispensations.show', $dispensation));
-        $this->assertDatabaseHas('dispensations', [
-            'id' => $dispensation->id,
-            'picket_assignment_id' => $assignment->id,
-            'permit_direction' => 'MASUK',
-            'status' => Dispensation::STATUS_APPROVED,
-        ]);
-    }
-
-    public function test_admin_can_assign_scheduled_picket_teacher_and_student_can_print_approved_permit(): void
-    {
-        $this->seed();
-        $studentUser = User::where('email', 'siswa@sekolah.test')->firstOrFail();
-        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
-        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
-        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
-        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
-        $days = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-        $assignment = TeacherAssignment::create([
-            'teacher_id' => $teacher->id,
-            'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'day_of_week' => $days[now()->dayOfWeekIso],
-            'start_time' => '07:00',
-            'end_time' => '15:00',
-            'is_active' => true,
-        ]);
-
-        $this->actingAs($studentUser)->post('/siswa/dispensations', [
-            'type_id' => $type->id,
-            'title' => 'Izin Pribadi',
-            'reason' => 'Mengurus keperluan pribadi.',
-            'date_start' => now()->toDateString(),
-            'permit_direction' => 'KELUAR',
-        ])->assertRedirect();
-
-        $dispensation = Dispensation::where('title', 'Izin Pribadi')->firstOrFail();
-        $this->actingAs($studentUser)->get(route('dispensations.print', $dispensation))->assertNotFound();
-
-        $this->actingAs($admin)->post(route('admin.dispensations.approve', $dispensation), [
-            'picket_assignment_id' => $assignment->id,
-            'notes' => 'Disetujui.',
-        ])->assertRedirect();
-
-        $this->assertSame($assignment->id, $dispensation->fresh()->picket_assignment_id);
-        $this->actingAs($studentUser)
-            ->get(route('dispensations.print', $dispensation))
-            ->assertOk()
-            ->assertSee('KETERANGAN IZIN')
-            ->assertSee($teacher->user->name)
-            ->assertSee('KELUAR');
     }
 }

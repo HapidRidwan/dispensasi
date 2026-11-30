@@ -56,7 +56,7 @@ class SchoolSignatoryControllerTest extends TestCase
             ->assertSee('Dewi Lestari');
 
         $this->actingAs($teacher)
-            ->get('/guru/dispensations/create')
+            ->get('/guru/teacher-permits/create')
             ->assertOk()
             ->assertSee('Dewi Lestari');
     }
@@ -167,7 +167,7 @@ class SchoolSignatoryControllerTest extends TestCase
     {
         $this->seed();
         $studentUser = User::where('email', 'siswa@sekolah.test')->firstOrFail();
-        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
         $signatory = SchoolSignatory::create([
             'position' => 'Sekretaris Organisasi',
             'name' => 'Ayu Putri',
@@ -175,13 +175,13 @@ class SchoolSignatoryControllerTest extends TestCase
         ]);
 
         $this->actingAs($studentUser)
-            ->get('/siswa/dispensations/create')
+            ->get('/siswa/student-dispensations/create')
             ->assertOk()
             ->assertSee('Sekretaris Organisasi')
             ->assertSee('Ayu Putri');
 
         $this->actingAs($studentUser)
-            ->post('/siswa/dispensations', [
+            ->post('/siswa/student-dispensations', [
                 'type_id' => $type->id,
                 'title' => 'Kegiatan Organisasi',
                 'reason' => 'Mengikuti kegiatan organisasi.',
@@ -200,7 +200,7 @@ class SchoolSignatoryControllerTest extends TestCase
     {
         $this->seed();
         $studentUser = User::where('email', 'siswa@sekolah.test')->firstOrFail();
-        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
         $signatory = SchoolSignatory::create([
             'position' => 'Wakil Kepala Sekolah',
             'name' => 'Nonaktif',
@@ -208,7 +208,7 @@ class SchoolSignatoryControllerTest extends TestCase
         ]);
 
         $this->actingAs($studentUser)
-            ->post('/siswa/dispensations', [
+            ->post('/siswa/student-dispensations', [
                 'type_id' => $type->id,
                 'title' => 'Dispensasi Tidak Valid',
                 'reason' => 'Validasi daftar penandatangan.',

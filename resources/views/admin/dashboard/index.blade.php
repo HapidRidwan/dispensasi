@@ -1,9 +1,9 @@
 <x-app-layout>
-    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8">
+    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8" data-realtime-refresh="admin-dashboard">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ringkasan sekolah</p>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dashboard Admin</h1>
-            <p class="mt-1.5 text-sm text-muted">Analitik dan daftar dispensasi menurut tanggal dispensasi.</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ringkasan Tata Usaha</p>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dashboard Tata Usaha</h1>
+            <p class="mt-1.5 text-sm text-muted">Analitik, laporan surat izin &amp; dispensasi, serta ekspor data sekolah.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

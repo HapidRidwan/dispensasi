@@ -58,7 +58,7 @@
                             </div>
                             <div class="max-w-40">
                                 <div class="truncate text-sm font-medium leading-tight text-ink">{{ auth()->user()->name }}</div>
-                                <div class="mt-0.5 text-xs capitalize text-muted">{{ auth()->user()->role }}</div>
+                                <div class="mt-0.5 text-xs text-muted">{{ auth()->user()->roleLabel() }}</div>
                             </div>
                         </div>
                     </div>
@@ -67,12 +67,12 @@
 
             @include('layouts.partials.flash-message')
 
-            <main class="app-page-enter flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 {{ in_array(auth()->user()->role, ['guru', 'siswa'], true) ? 'pb-28 lg:pb-8' : '' }}">
+            <main class="app-page-enter flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 {{ in_array(auth()->user()->role, ['guru', 'guru_piket', 'siswa'], true) ? 'pb-28 lg:pb-8' : '' }}">
                 {{ $slot }}
             </main>
         </div>
 
-        @if(in_array(auth()->user()->role, ['guru', 'siswa'], true))
+        @if(in_array(auth()->user()->role, ['guru', 'guru_piket', 'siswa'], true))
             @include('layouts.partials.mobile-bottom-nav')
         @endif
     </div>
@@ -94,6 +94,41 @@
             }
             window._notifListenerRegistered = true;
 
+            const showRealtimeToast = (prefix, e) => {
+                const toast = document.getElementById('toast');
+                if (toast) {
+                    toast.textContent = (prefix ? prefix + ' ' : '') + (e.title ? e.title + ': ' : '') + (e.message || '');
+                    toast.classList.remove('hidden');
+                    clearTimeout(window._toastTimer);
+                    window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+                }
+            };
+
+            const refreshRealtimeContainers = async () => {
+                const targets = document.querySelectorAll('[data-realtime-refresh]');
+                if (!targets.length) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(window.location.href, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    if (!response.ok) {
+                        return;
+                    }
+                    const html = await response.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    targets.forEach((el) => {
+                        const key = el.getAttribute('data-realtime-refresh');
+                        const next = doc.querySelector(`[data-realtime-refresh="${key}"]`);
+                        if (next) {
+                            el.innerHTML = next.innerHTML;
+                        }
+                    });
+                } catch (_) {}
+            };
+
             window.Echo.private('user.{{ auth()->id() }}')
                 .listen('.notification.created', (e) => {
                     const count = document.getElementById('notif-count');
@@ -113,25 +148,29 @@
                         list.prepend(item);
                     }
 
-                    const toast = document.getElementById('toast');
-                    if (toast) {
-                        toast.textContent = (e.title ? e.title + ': ' : '') + (e.message || '');
-                        toast.classList.remove('hidden');
-                        clearTimeout(window._toastTimer);
-                        window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
-                    }
+                    showRealtimeToast('', e);
+                })
+                .listen('.dispensation.updated', () => {
+                    refreshRealtimeContainers();
                 });
 
             @if(auth()->user()->role === 'admin')
             window.Echo.private('admin')
                 .listen('.notification.created', (e) => {
-                    const toast = document.getElementById('toast');
-                    if (toast) {
-                        toast.textContent = '[Admin] ' + (e.title ? e.title + ': ' : '') + (e.message || '');
-                        toast.classList.remove('hidden');
-                        clearTimeout(window._toastTimerAdmin);
-                        window._toastTimerAdmin = setTimeout(() => toast.classList.add('hidden'), 5000);
-                    }
+                    showRealtimeToast('[Tata Usaha]', e);
+                })
+                .listen('.dispensation.updated', () => {
+                    refreshRealtimeContainers();
+                });
+            @endif
+
+            @if(auth()->user()->role === 'guru_piket')
+            window.Echo.private('guru-piket')
+                .listen('.notification.created', (e) => {
+                    showRealtimeToast('[Guru Piket]', e);
+                })
+                .listen('.dispensation.updated', () => {
+                    refreshRealtimeContainers();
                 });
             @endif
         })();

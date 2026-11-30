@@ -42,7 +42,13 @@
                                         {{ $a->is_active ? 'Aktif' : 'Nonaktif' }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-3 text-right">
+                                <td class="px-5 py-3 text-right whitespace-nowrap space-x-3">
+                                    @if($a->assignment_type === 'DUTY' && $a->is_active)
+                                        <form method="POST" action="{{ route('admin.teacher-assignments.notify-picket', $a) }}" class="inline">
+                                            @csrf
+                                            <button class="text-sm text-primary hover:underline">Kirim Notif Piket</button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('admin.teacher-assignments.destroy', $a) }}" class="inline">
                                         @csrf @method('DELETE')
                                         <button class="text-sm text-red-600 hover:underline">Hapus</button>

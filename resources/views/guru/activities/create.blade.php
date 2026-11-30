@@ -6,13 +6,14 @@
     @endphp
     <div class="max-w-5xl mx-auto space-y-6">
         <div>
-            <h2 class="text-lg font-semibold text-ink">Buat Kegiatan Formal</h2>
-            <p class="text-sm text-muted">Kegiatan dengan peserta lintas kelas.</p>
+            <h2 class="text-lg font-semibold text-ink">Ajukan Surat Tugas Pendampingan Lomba / Acara</h2>
+            <p class="text-sm text-muted">Pengajuan langsung ke Tata Usaha. Daftar siswa yang ditambahkan dicetak pada lembar terpisah dan otomatis masuk sebagai dispensasi di akun masing-masing siswa.</p>
         </div>
 
         <form method="POST" action="{{ route('guru.activities.store') }}" enctype="multipart/form-data" class="space-y-6">
+            @csrf
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                <h3 class="text-sm font-semibold text-ink">Data Kegiatan</h3>
+                <h3 class="text-sm font-semibold text-ink">Data Kegiatan / Perlombaan</h3>
                 <div x-data="{ isOtherType: @js($isOtherTypeSelected) }">
                     <x-ui.select label="Jenis Kegiatan" name="type_id" required :error="$errors->first('type_id')" @change="isOtherType = $event.target.selectedOptions[0].dataset.other === 'true'">
                         <option value="">Pilih jenis kegiatan</option>
@@ -24,36 +25,40 @@
                         <x-ui.input class="mt-3" label="Nama kategori lainnya" name="other_type" :value="old('other_type')" x-bind:required="isOtherType" x-bind:disabled="!isOtherType" :error="$errors->first('other_type')" />
                     </div>
                 </div>
-                <x-ui.input label="Nama Kegiatan" name="title" required :error="$errors->first('title')" />
+                <x-ui.input label="Nama Kegiatan / Perlombaan" name="title" :value="old('title')" required :error="$errors->first('title')" />
                 <div class="grid sm:grid-cols-2 gap-4">
-                    <x-ui.input label="Tanggal Mulai" name="date_start" type="date" required :error="$errors->first('date_start')" />
-                    <x-ui.input label="Tanggal Selesai" name="date_end" type="date" :error="$errors->first('date_end')" />
+                    <x-ui.input label="Tanggal Mulai" name="date_start" type="date" :value="old('date_start', now()->toDateString())" required :error="$errors->first('date_start')" />
+                    <x-ui.input label="Tanggal Selesai" name="date_end" type="date" :value="old('date_end')" :error="$errors->first('date_end')" />
                 </div>
                 <div class="grid sm:grid-cols-2 gap-4">
-                    <x-ui.input label="Waktu Mulai" name="time_start" type="time" />
-                    <x-ui.input label="Waktu Selesai" name="time_end" type="time" />
+                    <x-ui.input label="Waktu Mulai" name="time_start" type="time" :value="old('time_start')" />
+                    <x-ui.input label="Waktu Selesai" name="time_end" type="time" :value="old('time_end')" />
                 </div>
-                <x-ui.input label="Lokasi" name="location" />
-                <x-ui.input label="Deskripsi / Keperluan" name="reason" required :error="$errors->first('reason')" />
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <x-ui.input label="Tempat / Lokasi" name="location" :value="old('location')" />
+                    <x-ui.input label="Tujuan / Penyelenggara" name="destination" :value="old('destination')" />
+                </div>
+                <x-ui.input label="Alamat Kegiatan" name="address" :value="old('address')" :error="$errors->first('address')" />
+                <x-ui.input label="Deskripsi / Keperluan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
             </div>
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                <h3 class="text-sm font-semibold text-ink">Penanggung Jawab & Pembimbing</h3>
+                <h3 class="text-sm font-semibold text-ink">Guru Pendamping &amp; Penanggung Jawab</h3>
                 <div class="grid sm:grid-cols-3 gap-4">
                     <x-ui.select label="Penanggung Jawab" name="responsibles[0][teacher_id]" required>
-                        @foreach(\App\Models\Teacher::with('user')->get() as $t)
+                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
+                            <option value="{{ $t->id }}" @selected(old('responsibles.0.teacher_id', auth()->user()->teacher?->id) == $t->id)>{{ $t->user->name }}</option>
+                        @endforeach
+                    </x-ui.select>
+                    <x-ui.select label="Pembimbing (opsional)" name="responsibles[1][teacher_id]">
+                        <option value="">— Tidak ada —</option>
+                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
                             <option value="{{ $t->id }}">{{ $t->user->name }}</option>
                         @endforeach
                     </x-ui.select>
-                    <x-ui.select label="Pembimbing" name="responsibles[1][teacher_id]">
+                    <x-ui.select label="Pendamping (opsional)" name="responsibles[2][teacher_id]">
                         <option value="">— Tidak ada —</option>
-                        @foreach(\App\Models\Teacher::with('user')->get() as $t)
-                            <option value="{{ $t->id }}">{{ $t->user->name }}</option>
-                        @endforeach
-                    </x-ui.select>
-                    <x-ui.select label="Pendamping" name="responsibles[2][teacher_id]">
-                        <option value="">— Tidak ada —</option>
-                        @foreach(\App\Models\Teacher::with('user')->get() as $t)
+                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
                             <option value="{{ $t->id }}">{{ $t->user->name }}</option>
                         @endforeach
                     </x-ui.select>
@@ -65,8 +70,11 @@
 
             <x-signatory-picker :signatories="$schoolSignatories" />
 
-            <div class="bg-surface border border-line rounded-xl p-5 space-y-4" x-data="{ q: '', students: @js(\App\Models\Student::with('user')->get()->map(fn ($s) => ['id' => $s->id, 'name' => $s->user->name, 'nis' => $s->nis, 'class' => $s->enrollments()->where('is_active', true)->first()?->class?->name])), selected: [] }">
-                <h3 class="text-sm font-semibold text-ink">Peserta</h3>
+            <div class="bg-surface border border-line rounded-xl p-5 space-y-4" x-data="{ q: '', students: @js(\App\Models\Student::with('user')->where('is_active', true)->get()->map(fn ($s) => ['id' => $s->id, 'name' => $s->user->name, 'nis' => $s->nis, 'class' => $s->enrollments()->where('is_active', true)->first()?->class?->name])), selected: [] }">
+                <div>
+                    <h3 class="text-sm font-semibold text-ink">Daftar Siswa yang Didampingi (Opsional / Lampiran Terpisah)</h3>
+                    <p class="text-xs text-muted">Jika siswa ditambahkan, nama mereka otomatis masuk ke akun masing-masing sebagai Surat Dispensasi Perorangan dan tercetak pada lembar lampiran Surat Tugas.</p>
+                </div>
                 <x-ui.input label="Cari Siswa" x-model="q" placeholder="Nama atau NIS" />
                 <div class="max-h-48 overflow-y-auto border border-line rounded-lg divide-y divide-line">
                     <template x-for="s in students.filter(x => !selected.some(y => y.id === x.id) && (x.name.toLowerCase().includes(q.toLowerCase()) || x.nis.includes(q)))" :key="s.id">
@@ -101,7 +109,7 @@
                                     </td>
                                 </tr>
                             </template>
-                            <tr x-show="selected.length === 0"><td colspan="5" class="py-4 text-muted text-center">Belum ada peserta.</td></tr>
+                            <tr x-show="selected.length === 0"><td colspan="5" class="py-4 text-muted text-center">Belum ada peserta siswa.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -109,11 +117,11 @@
             </div>
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                <h3 class="text-sm font-semibold text-ink">Dokumen Kegiatan</h3>
-                <x-ui.input label="File" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" help="Surat undangan / surat tugas. Maks 5MB." :error="$errors->first('file')" />
+                <h3 class="text-sm font-semibold text-ink">Dokumen Pendukung</h3>
+                <x-ui.input label="File (opsional)" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" help="Surat undangan lomba/kegiatan. Maks 5MB." :error="$errors->first('file')" />
             </div>
 
-            <x-ui.button type="submit" class="w-full">Kirim Kegiatan</x-ui.button>
+            <x-ui.button type="submit" class="w-full">Kirim Pengajuan Surat Tugas ke Tata Usaha</x-ui.button>
         </form>
     </div>
 </x-app-layout>

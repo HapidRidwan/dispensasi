@@ -78,9 +78,10 @@ class DashboardControllerTest extends TestCase
             file_put_contents($exportPath, $response->streamedContent());
             $workbook = IOFactory::load($exportPath);
 
-            $this->assertSame('Laporan Cetak', $workbook->getActiveSheet()->getCell('C2')->getValue());
             $this->assertSame('2026-10-18', $workbook->getActiveSheet()->getCell('A2')->getValue());
-            $this->assertSame('Andi', $workbook->getActiveSheet()->getCell('E2')->getValue());
+            $this->assertSame('Surat Izin Siswa', $workbook->getActiveSheet()->getCell('C2')->getValue());
+            $this->assertSame('Laporan Cetak', $workbook->getActiveSheet()->getCell('D2')->getValue());
+            $this->assertSame('Andi', $workbook->getActiveSheet()->getCell('F2')->getValue());
         } finally {
             unlink($exportPath);
         }

@@ -15,7 +15,7 @@ class VerifyDispensationRequest extends FormRequest
     {
         return [
             'approved' => ['required', 'boolean'],
-            'notes' => ['nullable', 'string', 'required_if:approved,false'],
+            'notes' => ['nullable', 'string', 'required_if:approved,0,false'],
         ];
     }
 }

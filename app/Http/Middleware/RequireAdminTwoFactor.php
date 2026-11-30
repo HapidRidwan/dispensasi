@@ -14,7 +14,7 @@ class RequireAdminTwoFactor
 
         if ($user && $user->role === 'admin' && ! $user->two_factor_confirmed_at) {
             return redirect()->route('admin.profile')
-                ->with('warning', 'Akun Admin/TU wajib mengaktifkan Two Factor Authentication untuk melanjutkan.');
+                ->with('warning', 'Akun Tata Usaha wajib mengaktifkan Two Factor Authentication untuk melanjutkan.');
         }
 
         return $next($request);

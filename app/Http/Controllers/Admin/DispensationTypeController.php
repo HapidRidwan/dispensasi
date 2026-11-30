@@ -29,7 +29,7 @@ class DispensationTypeController extends Controller
     {
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'in:STUDENT,ACTIVITY'],
+            'category' => ['required', 'in:STUDENT,ACTIVITY,TEACHER'],
             'description' => ['nullable', 'string'],
         ]);
 
@@ -42,7 +42,7 @@ class DispensationTypeController extends Controller
     {
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'in:STUDENT,ACTIVITY'],
+            'category' => ['required', 'in:STUDENT,ACTIVITY,TEACHER'],
             'description' => ['nullable', 'string'],
         ]);
 

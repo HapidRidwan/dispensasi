@@ -9,6 +9,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Dispensation extends Model
 {
+    public const KIND_STUDENT_PERMIT = 'STUDENT_PERMIT';
+
+    public const KIND_STUDENT_DISPENSATION = 'STUDENT_DISPENSATION';
+
+    public const KIND_TEACHER_PERMIT = 'TEACHER_PERMIT';
+
+    public const KIND_TEACHER_DUTY = 'TEACHER_DUTY';
+
     public const STATUS_DRAFT = 'DRAFT';
 
     public const STATUS_SUBMITTED = 'SUBMITTED';
@@ -32,6 +40,7 @@ class Dispensation extends Model
     protected $fillable = [
         'applicant_user_id',
         'type_id',
+        'letter_kind',
         'picket_assignment_id',
         'permit_direction',
         'other_type',
@@ -43,6 +52,8 @@ class Dispensation extends Model
         'time_end',
         'location',
         'destination',
+        'address',
+        'missed_classes',
         'status',
         'rejection_reason',
         'document_number',
@@ -111,5 +122,34 @@ class Dispensation extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(DispensationAttendance::class);
+    }
+
+    public function isStudentPermit(): bool
+    {
+        return ($this->letter_kind ?? self::KIND_STUDENT_PERMIT) === self::KIND_STUDENT_PERMIT;
+    }
+
+    public function letterKindLabel(): string
+    {
+        return match ($this->letter_kind) {
+            self::KIND_STUDENT_PERMIT => 'Surat Izin Siswa',
+            self::KIND_STUDENT_DISPENSATION => 'Surat Dispensasi Siswa',
+            self::KIND_TEACHER_PERMIT => 'Surat Izin / Dispensasi Guru',
+            self::KIND_TEACHER_DUTY => 'Surat Tugas Guru',
+            default => 'Surat Izin Siswa',
+        };
+    }
+
+    public function resolvedPicketAssignment(): ?TeacherAssignment
+    {
+        if ($this->picketAssignment) {
+            return $this->picketAssignment;
+        }
+
+        if ($this->date_start) {
+            return TeacherAssignment::activePicketForDate($this->date_start);
+        }
+
+        return null;
     }
 }

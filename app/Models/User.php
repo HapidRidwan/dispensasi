@@ -28,6 +28,8 @@ class User extends Authenticatable
 
     public const ROLE_GURU = 'guru';
 
+    public const ROLE_GURU_PIKET = 'guru_piket';
+
     public const ROLE_SISWA = 'siswa';
 
     protected $fillable = [
@@ -75,9 +77,25 @@ class User extends Authenticatable
         return $this->role === self::ROLE_GURU;
     }
 
+    public function isGuruPiket(): bool
+    {
+        return $this->role === self::ROLE_GURU_PIKET;
+    }
+
     public function isSiswa(): bool
     {
         return $this->role === self::ROLE_SISWA;
+    }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            self::ROLE_ADMIN => 'Tata Usaha',
+            self::ROLE_GURU_PIKET => 'Guru Piket',
+            self::ROLE_GURU => 'Guru',
+            self::ROLE_SISWA => 'Siswa',
+            default => ucfirst((string) $this->role),
+        };
     }
 
     public function student(): HasOne

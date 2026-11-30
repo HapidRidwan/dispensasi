@@ -1,9 +1,16 @@
 <x-app-layout>
-    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8">
-        <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ruang guru</p>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dashboard guru</h1>
-            <p class="mt-1.5 text-sm text-muted">Pantau pengajuan, kegiatan, dan tugas Anda.</p>
+    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8" data-realtime-refresh="guru-dashboard">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ruang guru</p>
+                <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dashboard guru</h1>
+                <p class="mt-1.5 text-sm text-muted">Konfirmasi surat izin siswa perwalian, ajukan dispensasi guru, atau surat tugas lomba.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <x-ui.button variant="secondary" onclick="window.location='{{ route('guru.dispensations.create') }}'">Buat Izin Siswa</x-ui.button>
+                <x-ui.button variant="secondary" onclick="window.location='{{ route('guru.teacher-permits.create') }}'">Dispensasi Guru</x-ui.button>
+                <x-ui.button onclick="window.location='{{ route('guru.activities.create') }}'">Ajukan Surat Tugas</x-ui.button>
+            </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

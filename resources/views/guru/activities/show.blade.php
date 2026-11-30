@@ -5,7 +5,12 @@
                 <h2 class="text-lg font-semibold text-ink">{{ $activity->title }}</h2>
                 <p class="text-sm text-muted">{{ $activity->other_type ?: $activity->type->name }} · {{ $activity->date_start->format('d M Y') }}</p>
             </div>
-            <x-ui.badge :status="$activity->status">{{ $activity->status }}</x-ui.badge>
+            <div class="flex items-center gap-3">
+                @if(in_array($activity->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+                    <a href="{{ route('dispensations.print', $activity) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-800">Cetak Surat Tugas</a>
+                @endif
+                <x-ui.badge :status="$activity->status">{{ $activity->status }}</x-ui.badge>
+            </div>
         </div>
 
         <div class="grid lg:grid-cols-3 gap-6">

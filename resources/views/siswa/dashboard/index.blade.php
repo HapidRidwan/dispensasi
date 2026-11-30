@@ -1,12 +1,15 @@
 <x-app-layout>
-    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8">
+    <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8" data-realtime-refresh="siswa-dashboard">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ruang siswa</p>
-                <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Dispensasi saya</h1>
-                <p class="mt-1.5 text-sm text-muted">Pantau status dan riwayat pengajuan dispensasi Anda.</p>
+                <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Izin &amp; Dispensasi Saya</h1>
+                <p class="mt-1.5 text-sm text-muted">Pantau status surat izin pribadi dan dispensasi kegiatan Anda.</p>
             </div>
-            <x-ui.button class="hidden sm:inline-flex" onclick="window.location='{{ route('siswa.dispensations.create') }}'">Ajukan dispensasi</x-ui.button>
+            <div class="hidden sm:flex flex-wrap gap-2">
+                <x-ui.button variant="secondary" onclick="window.location='{{ route('siswa.dispensations.create') }}'">Ajukan Surat Izin</x-ui.button>
+                <x-ui.button onclick="window.location='{{ route('siswa.student-dispensations.create') }}'">Ajukan Dispensasi Lomba/Acara</x-ui.button>
+            </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

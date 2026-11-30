@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreActivityDispensationRequest;
 use App\Http\Requests\StoreStudentDispensationRequest;
+use App\Http\Requests\StoreTeacherPermitRequest;
 use App\Http\Requests\VerifyDispensationRequest;
 use App\Models\Dispensation;
+use App\Models\SchoolSignatory;
 use App\Models\TeacherAssignment;
 use App\Services\ApprovalService;
 use App\Services\DispensationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class DispensationController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $teacher = $request->user()->teacher;
         $homeroomClassIds = $teacher?->assignments()
@@ -28,7 +31,8 @@ class DispensationController extends Controller
         return view('guru.dispensations.index', [
             'dispensations' => Dispensation::query()
                 ->with(['applicant', 'type', 'recipients.student.user'])
-                ->where(function ($query) use ($request, $teacher, $homeroomClassIds) {
+                ->whereIn('letter_kind', [Dispensation::KIND_STUDENT_PERMIT, Dispensation::KIND_STUDENT_DISPENSATION])
+                ->where(function ($query) use ($request, $teacher, $homeroomClassIds): void {
                     $query->where('applicant_user_id', $request->user()->id);
 
                     if ($teacher) {
@@ -39,9 +43,9 @@ class DispensationController extends Controller
                                 ->where('teacher_id', $teacher->id));
                     }
                 })
-                ->when($request->filled('q'), function ($query) use ($request) {
+                ->when($request->filled('q'), function ($query) use ($request): void {
                     $search = $request->string('q')->trim()->toString();
-                    $query->where(function ($query) use ($search) {
+                    $query->where(function ($query) use ($search): void {
                         $query->where('title', 'like', '%'.$search.'%')
                             ->orWhere('status', 'like', '%'.$search.'%')
                             ->orWhereHas('type', fn ($type) => $type->where('name', 'like', '%'.$search.'%'));
@@ -53,18 +57,82 @@ class DispensationController extends Controller
         ]);
     }
 
-    public function indexActivities(Request $request)
+    public function indexTeacherPermits(Request $request): View
+    {
+        $teacherId = $request->user()->teacher?->id;
+
+        $permits = Dispensation::query()
+            ->with(['type', 'document', 'approvals.reviewer'])
+            ->where('letter_kind', Dispensation::KIND_TEACHER_PERMIT)
+            ->where(function ($query) use ($request, $teacherId): void {
+                $query->where('applicant_user_id', $request->user()->id);
+
+                if ($teacherId) {
+                    $query->orWhereHas('responsibles', fn ($responsibles) => $responsibles->where('teacher_id', $teacherId));
+                }
+            })
+            ->when($request->filled('q'), function ($query) use ($request): void {
+                $search = $request->string('q')->trim()->toString();
+                $query->where(function ($query) use ($search): void {
+                    $query->where('title', 'like', '%'.$search.'%')
+                        ->orWhere('status', 'like', '%'.$search.'%')
+                        ->orWhereHas('type', fn ($type) => $type->where('name', 'like', '%'.$search.'%'));
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('guru.teacher-permits.index', compact('permits'));
+    }
+
+    public function createTeacherPermit(): View
+    {
+        return view('guru.teacher-permits.create', [
+            'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function storeTeacherPermit(StoreTeacherPermitRequest $request, DispensationService $service): RedirectResponse
+    {
+        $dispensation = $service->createTeacherPermit(
+            $request->user(),
+            $request->validated(),
+            $request->file('file'),
+        );
+
+        return redirect()->route('guru.teacher-permits.show', $dispensation)
+            ->with('status', 'Dispensasi guru berhasil diajukan ke Tata Usaha.');
+    }
+
+    public function showTeacherPermit(Dispensation $dispensation): View
+    {
+        $this->authorize('view', $dispensation);
+
+        return view('guru.teacher-permits.show', [
+            'permit' => $dispensation->load(['applicant.teacher', 'type', 'attachments', 'approvals.reviewer', 'document', 'logs.user']),
+        ]);
+    }
+
+    public function indexActivities(Request $request): View
     {
         $teacherId = $request->user()->teacher?->id;
 
         return view('guru.activities.index', [
             'activities' => Dispensation::query()
-                ->with(['type', 'recipients'])
+                ->with(['type', 'recipients', 'document'])
                 ->withCount('recipients')
-                ->whereHas('responsibles', fn ($query) => $query->where('teacher_id', $teacherId ?? 0))
-                ->when($request->filled('q'), function ($query) use ($request) {
+                ->where('letter_kind', Dispensation::KIND_TEACHER_DUTY)
+                ->where(function ($query) use ($request, $teacherId): void {
+                    $query->where('applicant_user_id', $request->user()->id);
+
+                    if ($teacherId) {
+                        $query->orWhereHas('responsibles', fn ($responsibles) => $responsibles->where('teacher_id', $teacherId));
+                    }
+                })
+                ->when($request->filled('q'), function ($query) use ($request): void {
                     $search = $request->string('q')->trim()->toString();
-                    $query->where(function ($query) use ($search) {
+                    $query->where(function ($query) use ($search): void {
                         $query->where('title', 'like', '%'.$search.'%')
                             ->orWhere('status', 'like', '%'.$search.'%')
                             ->orWhereHas('type', fn ($type) => $type->where('name', 'like', '%'.$search.'%'));
@@ -76,34 +144,28 @@ class DispensationController extends Controller
         ]);
     }
 
-    public function show(Dispensation $dispensation)
+    public function show(Dispensation $dispensation): View
     {
         $this->authorize('view', $dispensation);
 
         return view('guru.dispensations.show', [
-            'dispensation' => $dispensation->load(['applicant', 'type', 'recipients.student.user', 'responsibles.teacher.user', 'attachments', 'approvals.reviewer', 'document', 'logs.user']),
+            'dispensation' => $dispensation->load(['applicant', 'type', 'picketAssignment.teacher.user', 'recipients.student.user', 'responsibles.teacher.user', 'attachments', 'approvals.reviewer', 'document', 'logs.user']),
         ]);
     }
 
     public function store(StoreStudentDispensationRequest $request, DispensationService $service): RedirectResponse
     {
-        $data = $request->validated();
+        $service->createStudentPermit($request->user(), $request->validated(), $request->file('file'));
 
-        if ($request->user()->isGuru()) {
-            $data['needs_guru_verification'] = false;
-        }
-
-        $service->createStudentDispensation($request->user(), $data, $request->file('file'));
-
-        return back()->with('status', 'Dispensasi siswa dibuat.');
+        return back()->with('status', 'Surat izin siswa dibuat dan langsung diteruskan ke Guru Piket.');
     }
 
-    public function showActivity(Dispensation $dispensation)
+    public function showActivity(Dispensation $dispensation): View
     {
         $this->authorize('view', $dispensation);
 
         return view('guru.activities.show', [
-            'activity' => $dispensation->load(['type', 'recipients.student.user', 'responsibles.teacher.user', 'approvals.reviewer']),
+            'activity' => $dispensation->load(['type', 'recipients.student.user', 'recipients.student.enrollments.class', 'responsibles.teacher.user', 'approvals.reviewer', 'document']),
         ]);
     }
 
@@ -111,7 +173,7 @@ class DispensationController extends Controller
     {
         $service->createActivity($request->user(), $request->validated(), $request->file('file'));
 
-        return back()->with('status', 'Dispensasi kegiatan dibuat.');
+        return back()->with('status', 'Pengajuan Surat Tugas berhasil dikirim ke Tata Usaha.');
     }
 
     public function verify(VerifyDispensationRequest $request, Dispensation $dispensation, ApprovalService $approvals): RedirectResponse
@@ -120,6 +182,6 @@ class DispensationController extends Controller
 
         $approvals->teacherVerify($dispensation, $request->user(), (bool) $request->approved, $request->notes);
 
-        return back()->with('status', 'Verifikasi guru tercatat.');
+        return back()->with('status', $request->boolean('approved') ? 'Surat izin dikonfirmasi dan diteruskan ke Guru Piket.' : 'Surat izin ditolak.');
     }
 }

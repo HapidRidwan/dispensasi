@@ -27,6 +27,7 @@
         <thead>
             <tr>
                 <th>Tanggal</th>
+                <th>Kategori Surat</th>
                 <th>Judul / Kegiatan</th>
                 <th>Jenis</th>
                 <th>Nama Siswa / NIS</th>
@@ -38,6 +39,7 @@
             @forelse($dispensations as $dispensation)
                 <tr>
                     <td>{{ $dispensation->date_start->format('d-m-Y') }}{{ $dispensation->date_end ? ' – '.$dispensation->date_end->format('d-m-Y') : '' }}</td>
+                    <td>{{ $dispensation->letterKindLabel() }}</td>
                     <td>{{ $dispensation->title }}</td>
                     <td>{{ $dispensation->other_type ?: $dispensation->type->name }}</td>
                     <td>
@@ -51,7 +53,7 @@
                     <td>{{ $dispensation->status }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">Tidak ada dispensasi pada periode ini.</td></tr>
+                <tr><td colspan="7">Tidak ada dispensasi pada periode ini.</td></tr>
             @endforelse
         </tbody>
     </table>

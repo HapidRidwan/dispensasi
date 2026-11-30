@@ -1,0 +1,189 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Events\DispensationUpdated;
+use App\Events\NotificationCreated;
+use App\Models\Dispensation;
+use App\Models\DispensationType;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Models\TeacherAssignment;
+use App\Models\User;
+use App\Services\DocumentService;
+use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Tests\TestCase;
+
+class RoleAndLetterWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_siswa_can_submit_group_dispensation_directly_to_tata_usaha_and_print_official_letter(): void
+    {
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $teammate = Student::where('nis', '12002')->firstOrFail();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $activityType = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+
+        $this->actingAs($siswa)->get('/siswa/student-dispensations/create')->assertOk();
+
+        $response = $this->actingAs($siswa)->post('/siswa/student-dispensations', [
+            'type_id' => $activityType->id,
+            'title' => 'Lomba LKS Web Tech',
+            'reason' => 'Mengikuti seleksi tingkat provinsi',
+            'date_start' => now()->toDateString(),
+            'location' => 'SMKN 1 Sumedang',
+            'destination' => 'Panitia LKS',
+            'address' => 'Jl. Mayor Abdurahman No. 1',
+            'student_ids' => [$teammate->id],
+        ]);
+
+        $dispensation = Dispensation::where('title', 'Lomba LKS Web Tech')->firstOrFail();
+        $response->assertRedirect(route('siswa.dispensations.show', $dispensation));
+
+        $this->assertSame(Dispensation::KIND_STUDENT_DISPENSATION, $dispensation->letter_kind);
+        $this->assertSame(Dispensation::STATUS_ADMIN_REVIEW, $dispensation->status);
+        $this->assertCount(2, $dispensation->recipients);
+
+        // Langsung ke TU: notifikasi ke TU, tidak ke Guru Piket
+        $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'dispensation_id' => $dispensation->id]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $guruPiket->id, 'dispensation_id' => $dispensation->id]);
+
+        // Wali Kelas & Guru Piket tidak dapat memverifikasi/konfirmasi dispensasi lomba
+        $this->actingAs($guru)->post("/guru/dispensations/{$dispensation->id}/verify", ['approved' => true])->assertForbidden();
+        $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $dispensation), ['approved' => 1])->assertForbidden();
+
+        // TU menyetujui & menerbitkan nomor surat
+        $this->actingAs($admin)->post(route('admin.dispensations.approve', $dispensation), ['notes' => 'Disetujui'])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.dispensations.generate-document', $dispensation))->assertRedirect();
+
+        $dispensation->refresh();
+        $this->assertStringStartsWith('DSP/SMK/', $dispensation->document_number);
+
+        // Kedua siswa anggota kelompok bisa mencetak surat dispensasi resmi tanpa teks OSIS hardcoded
+        $this->actingAs($teammate->user)
+            ->get(route('dispensations.print', $dispensation))
+            ->assertOk()
+            ->assertSee('Dispensasi Kegiatan Siswa')
+            ->assertSee('Lomba LKS Web Tech')
+            ->assertSee($teammate->user->name)
+            ->assertDontSee('ORGANISASI SISWA INTRA SEKOLAH');
+    }
+
+    public function test_guru_can_submit_teacher_permit_directly_to_tata_usaha_and_print_official_letter(): void
+    {
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teacherType = DispensationType::where('category', DispensationType::CATEGORY_TEACHER)->firstOrFail();
+
+        $this->actingAs($guru)->get('/guru/teacher-permits/create')->assertOk();
+
+        $response = $this->actingAs($guru)->post('/guru/teacher-permits', [
+            'type_id' => $teacherType->id,
+            'title' => 'Menjenguk Keluarga Sakit',
+            'address' => 'RSUD Sumedang',
+            'missed_classes' => 'XII RPL 1 (Jam 1-4)',
+            'date_start' => now()->toDateString(),
+            'time_start' => '08:00',
+            'time_end' => '12:00',
+            'reason' => 'Menjenguk orang tua yang dirawat.',
+        ]);
+
+        $permit = Dispensation::where('title', 'Menjenguk Keluarga Sakit')->firstOrFail();
+        $response->assertRedirect(route('guru.teacher-permits.show', $permit));
+        $this->assertSame(Dispensation::KIND_TEACHER_PERMIT, $permit->letter_kind);
+        $this->assertSame(Dispensation::STATUS_ADMIN_REVIEW, $permit->status);
+
+        // Tidak masuk ke Guru Piket, langsung ke TU
+        $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'dispensation_id' => $permit->id]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $guruPiket->id, 'dispensation_id' => $permit->id]);
+
+        $this->actingAs($admin)->post(route('admin.dispensations.approve', $permit), [])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.dispensations.generate-document', $permit))->assertRedirect();
+
+        $permit->refresh();
+        $this->assertStringStartsWith('SI/SMK/', $permit->document_number);
+
+        $this->actingAs($guru)
+            ->get(route('dispensations.print', $permit))
+            ->assertOk()
+            ->assertSee('Surat Izin / Dispensasi Guru')
+            ->assertSee('RSUD Sumedang')
+            ->assertSee('XII RPL 1 (Jam 1-4)')
+            ->assertSee($guru->name);
+    }
+
+    public function test_tata_usaha_can_create_guru_piket_account_and_notify_scheduled_picket_teachers_via_websocket(): void
+    {
+        Event::fake([NotificationCreated::class, DispensationUpdated::class]);
+
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
+        $teacher = Teacher::where('user_id', $teacherUser->id)->firstOrFail();
+
+        $this->actingAs($admin)->post('/admin/users', [
+            'name' => 'Petugas Piket 2',
+            'username' => 'piket2',
+            'role' => User::ROLE_GURU_PIKET,
+            'password' => 'password123',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['username' => 'piket2', 'role' => User::ROLE_GURU_PIKET]);
+
+        $this->actingAs($admin)->post('/admin/teacher-assignments', [
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'day_of_week' => 'Selasa',
+            'start_time' => '07:00',
+            'end_time' => '15:00',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $teacherUser->id,
+            'notification_type' => 'PICKET_SCHEDULE',
+        ]);
+        Event::assertDispatched(NotificationCreated::class);
+    }
+
+    public function test_only_guru_piket_can_subscribe_to_guru_piket_channel_and_access_piket_routes(): void
+    {
+        config()->set('broadcasting.default', 'reverb');
+        app(BroadcastManager::class)->forgetDrivers();
+        include base_path('routes/channels.php');
+
+        $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+
+        $this->actingAs($guruPiket)->postJson('/broadcasting/auth', ['channel_name' => 'private-guru-piket', 'socket_id' => '1234.5678'])->assertOk();
+        $this->actingAs($guru)->postJson('/broadcasting/auth', ['channel_name' => 'private-guru-piket', 'socket_id' => '1234.5678'])->assertForbidden();
+
+        $this->actingAs($guruPiket)->get('/piket/dashboard')->assertOk();
+        $this->actingAs($guruPiket)->get('/piket/permits')->assertOk();
+        $this->actingAs($guru)->get('/piket/dashboard')->assertForbidden();
+        $this->actingAs($siswa)->get('/piket/dashboard')->assertForbidden();
+    }
+
+    public function test_document_numbering_differentiates_dispensation_teacher_permit_and_duty(): void
+    {
+        $service = new DocumentService;
+
+        $this->assertStringStartsWith('DSP/SMK/', $service->nextDocumentNumber(Dispensation::KIND_STUDENT_DISPENSATION));
+        $this->assertStringStartsWith('SI/SMK/', $service->nextDocumentNumber(Dispensation::KIND_TEACHER_PERMIT));
+        $this->assertStringStartsWith('ST/SMK/', $service->nextDocumentNumber(Dispensation::KIND_TEACHER_DUTY));
+    }
+}

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchoolClass;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class TeacherAssignmentController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'teacher_id' => ['required', Rule::exists('teachers', 'id')->where('is_active', true)],
@@ -67,9 +68,24 @@ class TeacherAssignmentController extends Controller
             $assignmentData['end_date'] = $years[2].'-06-30';
         }
 
-        TeacherAssignment::create($assignmentData + ['is_active' => true]);
+        $assignment = TeacherAssignment::create($assignmentData + ['is_active' => true]);
+
+        if ($assignment->assignment_type === TeacherAssignment::TYPE_DUTY) {
+            $notifications->notifyPicketScheduleAssigned($assignment);
+        }
 
         return back()->with('status', 'Penugasan guru dibuat.');
+    }
+
+    public function notifyPicket(TeacherAssignment $teacherAssignment, NotificationService $notifications): RedirectResponse
+    {
+        if ($teacherAssignment->assignment_type !== TeacherAssignment::TYPE_DUTY || ! $teacherAssignment->is_active) {
+            return back()->withErrors(['assignment' => 'Penugasan ini bukan jadwal piket aktif.']);
+        }
+
+        $notifications->notifyPicketScheduleAssigned($teacherAssignment);
+
+        return back()->with('status', 'Notifikasi jadwal piket dikirim secara real-time ke akun guru.');
     }
 
     public function destroy(TeacherAssignment $teacherAssignment): RedirectResponse

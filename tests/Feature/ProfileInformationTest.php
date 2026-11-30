@@ -81,11 +81,19 @@ class ProfileInformationTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.profile'))
             ->assertOk()
-            ->assertSee('Profil Admin')
-            ->assertSee('Administrator')
+            ->assertSee('Profil Tata Usaha')
+            ->assertSee('Tata Usaha (TU)')
             ->assertSee(route('admin.profile'), false)
             ->assertDontSee('Profil Siswa')
             ->assertSee('Navigasi utama');
+
+        $piket = User::factory()->create(['role' => 'guru_piket', 'is_active' => true]);
+
+        $this->actingAs($piket)->get(route('guru_piket.profile'))
+            ->assertOk()
+            ->assertSee('Profil Guru Piket')
+            ->assertSee('Guru Piket')
+            ->assertSee(route('guru_piket.profile'), false);
     }
 
     public function test_admin_profile_route_rejects_a_student_account(): void

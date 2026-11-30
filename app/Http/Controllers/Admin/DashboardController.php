@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Dispensation;
+use App\Models\Student;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -33,7 +33,7 @@ class DashboardController extends Controller
             'dispensations' => $dispensations,
             'pending' => Dispensation::whereIn('status', ['SUBMITTED', 'TEACHER_VERIFIED', 'ADMIN_REVIEW'])->count(),
             'approved' => Dispensation::whereIn('status', ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'])->count(),
-            'students' => \App\Models\Student::count(),
+            'students' => Student::count(),
         ]);
     }
 
@@ -56,18 +56,18 @@ class DashboardController extends Controller
     {
         $context = $this->reportContext($request);
         $dispensations = $this->dispensationsQuery($context['start'], $context['end'])
-            ->with(['applicant', 'type', 'recipients.student.user'])
+            ->with(['applicant.teacher', 'type', 'recipients.student.user'])
             ->orderBy('date_start')
             ->orderBy('id');
         $filename = 'laporan-dispensasi-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xlsx';
 
-        return response()->streamDownload(function () use ($dispensations, $context): void {
+        return response()->streamDownload(function () use ($dispensations): void {
             $spreadsheet = new Spreadsheet;
             $sheet = $spreadsheet->getActiveSheet();
             $sheet->setTitle('Dispensasi');
-            $headings = ['Tanggal Mulai', 'Tanggal Selesai', 'Judul', 'Jenis', 'Nama Siswa', 'NIS', 'Pengaju', 'Tujuan', 'Status'];
+            $headings = ['Tanggal Mulai', 'Tanggal Selesai', 'Kategori Surat', 'Judul', 'Jenis', 'Nama Siswa / Guru', 'NIS / NIP', 'Pengaju', 'Tujuan', 'Status'];
             $sheet->fromArray($headings, null, 'A1');
-            $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+            $sheet->getStyle('A1:J1')->getFont()->setBold(true);
             $sheet->freezePane('A2');
 
             $row = 2;
@@ -75,15 +75,22 @@ class DashboardController extends Controller
                 $recipients = $dispensation->recipients;
                 $studentNames = $recipients->map(fn ($recipient) => $recipient->student?->user?->name)->filter()->implode(', ');
                 $studentNumbers = $recipients->map(fn ($recipient) => $recipient->student?->nis)->filter()->implode(', ');
+
+                if ($studentNames === '' && in_array($dispensation->letter_kind, [Dispensation::KIND_TEACHER_PERMIT, Dispensation::KIND_TEACHER_DUTY], true)) {
+                    $studentNames = $dispensation->applicant?->name ?? '';
+                    $studentNumbers = $dispensation->applicant?->teacher?->nip ?? '';
+                }
+
                 $values = [
                     $dispensation->date_start?->format('Y-m-d') ?? '',
                     $dispensation->date_end?->format('Y-m-d') ?? '',
+                    $dispensation->letterKindLabel(),
                     $dispensation->title,
                     $dispensation->other_type ?: $dispensation->type?->name,
                     $studentNames,
                     $studentNumbers,
                     $dispensation->applicant?->name,
-                    $dispensation->destination,
+                    $dispensation->destination ?: $dispensation->address,
                     $dispensation->status,
                 ];
 
@@ -98,7 +105,7 @@ class DashboardController extends Controller
                 $row++;
             }
 
-            foreach (range('A', 'I') as $column) {
+            foreach (range('A', 'J') as $column) {
                 $sheet->getColumnDimension($column)->setAutoSize(true);
             }
 

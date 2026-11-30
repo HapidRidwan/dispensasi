@@ -36,13 +36,19 @@ class DocumentController extends Controller
 
     public function print(Document $document): View
     {
-        return view('admin.documents.print', [
-            'document' => $document->load([
-                'dispensation.type',
-                'dispensation.applicant',
-                'dispensation.responsibles.teacher.user',
-                'dispensation.recipients.student.user',
-            ]),
+        $document->load([
+            'dispensation.type',
+            'dispensation.applicant.teacher',
+            'dispensation.responsibles.teacher.user',
+            'dispensation.recipients.student.user',
+            'dispensation.recipients.student.enrollments.class',
+        ]);
+
+        return view('prints.official-letter', [
+            'document' => $document,
+            'dispensation' => $document->dispensation,
+            'forStudent' => null,
+            'backUrl' => route('admin.documents.show', $document),
         ]);
     }
 

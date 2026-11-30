@@ -29,7 +29,7 @@
                         @forelse($types as $type)
                             <tr>
                                 <td class="px-5 py-3 text-ink">{{ $type->name }}</td>
-                                <td class="px-5 py-3 text-muted">{{ $type->category }}</td>
+                                <td class="px-5 py-3 text-muted">{{ $type->categoryLabel() }}</td>
                                 <td class="px-5 py-3">
                                     <form method="POST" action="{{ route('admin.dispensation-types.toggle-active', $type) }}">
                                         @csrf
@@ -55,8 +55,9 @@
             @csrf
             <x-ui.input label="Nama" name="name" :value="old('name')" required :error="$errors->first('name')" />
             <x-ui.select label="Kategori" name="category" required :error="$errors->first('category')">
-                <option value="STUDENT" @selected(old('category', 'STUDENT') === 'STUDENT')>Siswa</option>
-                <option value="ACTIVITY" @selected(old('category') === 'ACTIVITY')>Kegiatan</option>
+                <option value="STUDENT" @selected(old('category', 'STUDENT') === 'STUDENT')>Izin Siswa</option>
+                <option value="ACTIVITY" @selected(old('category') === 'ACTIVITY')>Dispensasi / Kegiatan</option>
+                <option value="TEACHER" @selected(old('category') === 'TEACHER')>Dispensasi Guru</option>
             </x-ui.select>
             <x-ui.input label="Deskripsi" name="description" :value="old('description')" :error="$errors->first('description')" />
             <div class="flex justify-end gap-3">
@@ -72,8 +73,9 @@
                 @csrf @method('PUT')
                 <x-ui.input label="Nama" name="name" :value="$type->name" required :error="$errors->first('name')" />
                 <x-ui.select label="Kategori" name="category" required>
-                    <option value="STUDENT" @selected($type->category === 'STUDENT')>Siswa</option>
-                    <option value="ACTIVITY" @selected($type->category === 'ACTIVITY')>Kegiatan</option>
+                    <option value="STUDENT" @selected($type->category === 'STUDENT')>Izin Siswa</option>
+                    <option value="ACTIVITY" @selected($type->category === 'ACTIVITY')>Dispensasi / Kegiatan</option>
+                    <option value="TEACHER" @selected($type->category === 'TEACHER')>Dispensasi Guru</option>
                 </x-ui.select>
                 <x-ui.input label="Deskripsi" name="description" :value="$type->description" />
                 <div class="flex justify-end gap-3">

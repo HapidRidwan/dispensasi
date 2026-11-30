@@ -18,7 +18,7 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username'],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['admin', 'guru', 'siswa'])],
+            'role' => ['required', Rule::in(['admin', 'guru', 'guru_piket', 'siswa'])],
             'password' => ['required', 'string', 'min:8'],
         ];
     }

@@ -11,6 +11,8 @@ class DispensationType extends Model
 
     public const CATEGORY_ACTIVITY = 'ACTIVITY';
 
+    public const CATEGORY_TEACHER = 'TEACHER';
+
     protected $fillable = [
         'name',
         'category',
@@ -26,5 +28,15 @@ class DispensationType extends Model
     public function dispensations(): HasMany
     {
         return $this->hasMany(Dispensation::class, 'type_id');
+    }
+
+    public function categoryLabel(): string
+    {
+        return match ($this->category) {
+            self::CATEGORY_STUDENT => 'Izin Siswa',
+            self::CATEGORY_ACTIVITY => 'Dispensasi / Kegiatan',
+            self::CATEGORY_TEACHER => 'Dispensasi Guru',
+            default => $this->category,
+        };
     }
 }

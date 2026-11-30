@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Dispensation;
 use App\Models\DispensationAttachment;
 use App\Models\SchoolSignatory;
+use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class DispensationService
@@ -16,13 +18,23 @@ class DispensationService
         protected NotificationService $notifications,
     ) {}
 
-    public function createStudentDispensation(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
+    /**
+     * Surat izin pribadi siswa:
+     * - Siswa -> Wali Kelas (SUBMITTED) -> Guru Piket (TEACHER_VERIFIED) -> Cetak (APPROVED).
+     * - Guru membuatkan untuk siswa -> langsung terkonfirmasi Wali Kelas (TEACHER_VERIFIED) -> Guru Piket.
+     */
+    public function createStudentPermit(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
     {
         return DB::transaction(function () use ($applicant, $data, $file) {
+            $dateStart = Carbon::parse($data['date_start']);
+            $picketAssignmentId = $data['picket_assignment_id']
+                ?? TeacherAssignment::activePicketForDate($dateStart)?->id;
+
             $dispensation = Dispensation::create([
                 'applicant_user_id' => $applicant->id,
                 'type_id' => $data['type_id'],
-                'picket_assignment_id' => $data['picket_assignment_id'] ?? null,
+                'letter_kind' => Dispensation::KIND_STUDENT_PERMIT,
+                'picket_assignment_id' => $picketAssignmentId,
                 'permit_direction' => $data['permit_direction'] ?? 'KELUAR',
                 'other_type' => $data['other_type'] ?? null,
                 'title' => $data['title'],
@@ -33,6 +45,7 @@ class DispensationService
                 'time_end' => $data['time_end'] ?? null,
                 'location' => $data['location'] ?? null,
                 'destination' => $data['destination'] ?? null,
+                'address' => $data['address'] ?? null,
                 'status' => Dispensation::STATUS_SUBMITTED,
                 'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
             ]);
@@ -43,7 +56,7 @@ class DispensationService
                 $studentIds = [$applicant->student->id];
             }
 
-            foreach ($studentIds as $studentId) {
+            foreach (array_unique($studentIds) as $studentId) {
                 $dispensation->recipients()->create(['student_id' => $studentId, 'status' => 'PENDING']);
             }
 
@@ -51,36 +64,39 @@ class DispensationService
                 $this->storeAttachment($dispensation, $applicant, $file);
             }
 
-            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Pengajuan dibuat.');
+            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Surat izin siswa dibuat.');
 
-            $needGuruStage = $applicant->isSiswa() && ($data['needs_guru_verification'] ?? true);
-
-            if ($needGuruStage) {
+            if ($applicant->isGuru()) {
                 $dispensation->approvals()->create([
                     'reviewer_id' => $applicant->id,
                     'stage' => 'GURU',
-                    'status' => 'PENDING',
+                    'status' => 'APPROVED',
+                    'notes' => 'Dibuat langsung oleh Guru (otomatis terkonfirmasi).',
+                    'reviewed_at' => now(),
                 ]);
-
-                $this->notifications->notifyStudentSubmitted($dispensation);
-            } elseif ($applicant->isAdmin()) {
-                $this->approvals->adminReview($dispensation, $applicant, true, 'Dibuat dan disetujui Admin/TU.');
+                $dispensation->update(['status' => Dispensation::STATUS_TEACHER_VERIFIED]);
+                $this->approvals->log($dispensation, $applicant, 'GURU_VERIFY', Dispensation::STATUS_SUBMITTED, $dispensation->status, 'Otomatis terkonfirmasi karena dibuat oleh Guru.');
+                $this->notifications->notifyTeacherVerified($dispensation->fresh());
             } else {
-                $dispensation->update(['status' => Dispensation::STATUS_ADMIN_REVIEW]);
-                $this->approvals->log($dispensation, $applicant, 'SUBMITTED_TO_ADMIN', Dispensation::STATUS_SUBMITTED, $dispensation->status, 'Dibuat guru, langsung ke Admin/TU.');
-                $this->notifications->notifyUsers($this->notifications->adminUserIds(), 'Pengajuan Baru', 'Pengajuan "'.$dispensation->title.'" menunggu verifikasi Admin/TU.', 'DISPENSATION', $dispensation->id);
+                $this->notifications->notifyStudentSubmitted($dispensation);
             }
 
             return $dispensation->fresh();
         });
     }
 
-    public function createActivity(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
+    /**
+     * Surat dispensasi siswa (kegiatan, acara, event, pengayaan, perlombaan):
+     * - Siswa (perorangan atau kelompok) -> langsung ke Tata Usaha (ADMIN_REVIEW), tanpa Wali Kelas & tanpa Guru Piket.
+     * - Tata Usaha -> langsung disetujui (APPROVED).
+     */
+    public function createStudentDispensation(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
     {
         return DB::transaction(function () use ($applicant, $data, $file) {
             $dispensation = Dispensation::create([
                 'applicant_user_id' => $applicant->id,
                 'type_id' => $data['type_id'],
+                'letter_kind' => Dispensation::KIND_STUDENT_DISPENSATION,
                 'other_type' => $data['other_type'] ?? null,
                 'title' => $data['title'],
                 'reason' => $data['reason'],
@@ -90,11 +106,120 @@ class DispensationService
                 'time_end' => $data['time_end'] ?? null,
                 'location' => $data['location'] ?? null,
                 'destination' => $data['destination'] ?? null,
+                'address' => $data['address'] ?? null,
                 'status' => Dispensation::STATUS_ADMIN_REVIEW,
                 'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
             ]);
 
-            foreach ($data['student_ids'] as $studentId) {
+            $studentIds = collect($data['student_ids'] ?? []);
+
+            if ($applicant->isSiswa() && $applicant->student) {
+                $studentIds = $studentIds->prepend($applicant->student->id);
+            }
+
+            foreach ($studentIds->filter()->unique() as $studentId) {
+                $dispensation->recipients()->create(['student_id' => $studentId, 'status' => 'PENDING']);
+            }
+
+            if ($file) {
+                $this->storeAttachment($dispensation, $applicant, $file);
+            }
+
+            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Pengajuan dispensasi kegiatan/perlombaan siswa dibuat.');
+
+            if ($applicant->isAdmin()) {
+                $this->approvals->adminReview($dispensation, $applicant, true, 'Dispensasi siswa dibuat dan disetujui Tata Usaha.');
+            } else {
+                $this->notifications->notifyStudentDispensationSubmitted($dispensation);
+            }
+
+            return $dispensation->fresh();
+        });
+    }
+
+    /**
+     * Dispensasi / Surat Izin Guru (keperluan pribadi/sosial, mis. menjenguk):
+     * - Guru -> langsung ke Tata Usaha (ADMIN_REVIEW), tanpa Guru Piket.
+     * - Tata Usaha -> langsung disetujui (APPROVED).
+     */
+    public function createTeacherPermit(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
+    {
+        return DB::transaction(function () use ($applicant, $data, $file) {
+            $dispensation = Dispensation::create([
+                'applicant_user_id' => $data['teacher_user_id'] ?? $applicant->id,
+                'type_id' => $data['type_id'],
+                'letter_kind' => Dispensation::KIND_TEACHER_PERMIT,
+                'other_type' => $data['other_type'] ?? null,
+                'title' => $data['title'],
+                'reason' => $data['reason'],
+                'date_start' => $data['date_start'],
+                'date_end' => $data['date_end'] ?? null,
+                'time_start' => $data['time_start'] ?? null,
+                'time_end' => $data['time_end'] ?? null,
+                'location' => $data['location'] ?? null,
+                'destination' => $data['destination'] ?? null,
+                'address' => $data['address'] ?? null,
+                'missed_classes' => $data['missed_classes'] ?? null,
+                'status' => Dispensation::STATUS_ADMIN_REVIEW,
+                'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
+            ]);
+
+            if (! empty($data['teacher_id'])) {
+                $dispensation->responsibles()->create([
+                    'teacher_id' => $data['teacher_id'],
+                    'responsibility_type' => 'PENGAJU',
+                ]);
+            } elseif ($applicant->teacher) {
+                $dispensation->responsibles()->create([
+                    'teacher_id' => $applicant->teacher->id,
+                    'responsibility_type' => 'PENGAJU',
+                ]);
+            }
+
+            if ($file) {
+                $this->storeAttachment($dispensation, $applicant, $file);
+            }
+
+            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Surat izin / dispensasi guru dibuat.');
+
+            if ($applicant->isAdmin()) {
+                $this->approvals->adminReview($dispensation, $applicant, true, 'Dispensasi guru dibuat dan disetujui Tata Usaha.');
+            } else {
+                $this->notifications->notifyTeacherDispensationSubmitted($dispensation);
+            }
+
+            return $dispensation->fresh();
+        });
+    }
+
+    /**
+     * Surat Tugas Guru mengantar/mendampingi murid lomba atau acara (+ daftar siswa peserta):
+     * - Guru -> langsung ke Tata Usaha (ADMIN_REVIEW), tanpa Guru Piket.
+     * - Tata Usaha -> langsung disetujui (APPROVED).
+     * - Siswa yang tercantum otomatis mendapatkannya di akun masing-masing.
+     */
+    public function createActivity(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
+    {
+        return DB::transaction(function () use ($applicant, $data, $file) {
+            $dispensation = Dispensation::create([
+                'applicant_user_id' => $applicant->id,
+                'type_id' => $data['type_id'],
+                'letter_kind' => Dispensation::KIND_TEACHER_DUTY,
+                'other_type' => $data['other_type'] ?? null,
+                'title' => $data['title'],
+                'reason' => $data['reason'],
+                'date_start' => $data['date_start'],
+                'date_end' => $data['date_end'] ?? null,
+                'time_start' => $data['time_start'] ?? null,
+                'time_end' => $data['time_end'] ?? null,
+                'location' => $data['location'] ?? null,
+                'destination' => $data['destination'] ?? null,
+                'address' => $data['address'] ?? null,
+                'status' => Dispensation::STATUS_ADMIN_REVIEW,
+                'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
+            ]);
+
+            foreach (array_unique($data['student_ids'] ?? []) as $studentId) {
                 $dispensation->recipients()->create(['student_id' => $studentId, 'status' => 'PENDING']);
             }
 
@@ -114,12 +239,12 @@ class DispensationService
                 $this->storeAttachment($dispensation, $applicant, $file);
             }
 
-            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Dispensasi kegiatan dibuat.');
+            $this->approvals->log($dispensation, $applicant, 'CREATED', null, $dispensation->status, 'Surat tugas & dispensasi kegiatan dibuat.');
 
             if ($applicant->isAdmin()) {
-                $this->approvals->adminReview($dispensation, $applicant, true, 'Kegiatan dibuat dan disetujui Admin/TU.');
+                $this->approvals->adminReview($dispensation, $applicant, true, 'Surat tugas dibuat dan disetujui Tata Usaha.');
             } else {
-                $this->notifications->notifyUsers($this->notifications->adminUserIds(), 'Kegiatan Baru', 'Kegiatan "'.$dispensation->title.'" menunggu verifikasi Admin/TU.', 'ACTIVITY', $dispensation->id);
+                $this->notifications->notifyTeacherDispensationSubmitted($dispensation);
             }
 
             return $dispensation->fresh();

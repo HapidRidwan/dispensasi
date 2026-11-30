@@ -18,7 +18,12 @@ class DatabaseSeeder extends Seeder
     {
         $admin = User::updateOrCreate(
             ['username' => 'admin'],
-            ['name' => 'Admin TU', 'username' => 'admin', 'email' => 'admin@sekolah.test', 'password' => Hash::make('password123'), 'role' => 'admin', 'is_active' => true, 'email_verified_at' => now()]
+            ['name' => 'Tata Usaha', 'username' => 'admin', 'email' => 'admin@sekolah.test', 'password' => Hash::make('password123'), 'role' => 'admin', 'is_active' => true, 'email_verified_at' => now()]
+        );
+
+        User::updateOrCreate(
+            ['username' => 'piket'],
+            ['name' => 'Guru Piket', 'username' => 'piket', 'email' => 'piket@sekolah.test', 'password' => Hash::make('password123'), 'role' => 'guru_piket', 'is_active' => true, 'email_verified_at' => now()]
         );
 
         $guruUser = User::updateOrCreate(
@@ -32,7 +37,6 @@ class DatabaseSeeder extends Seeder
         );
 
         $guru2User = User::where('username', 'guru2')->first()
-            ?? User::where('username', 'piket')->first()
             ?? new User;
         $guru2User->fill([
             'name' => 'Bu Sari',
@@ -90,8 +94,12 @@ class DatabaseSeeder extends Seeder
             DispensationType::updateOrCreate(['name' => $name, 'category' => 'STUDENT'], ['is_active' => true]);
         }
 
-        foreach (['Lomba', 'OSIS', 'Pramuka', 'PMR', 'Paskibra', 'Ekstrakurikuler', 'Seminar', 'Workshop', 'Kunjungan', 'Kegiatan Sekolah', 'Kegiatan Formal', 'Lainnya'] as $name) {
+        foreach (['Lomba', 'OSIS', 'Pramuka', 'PMR', 'Paskibra', 'Ekstrakurikuler', 'Seminar', 'Workshop', 'Kunjungan', 'Pengayaan', 'Event Sekolah', 'Kegiatan Sekolah', 'Kegiatan Formal', 'Lainnya'] as $name) {
             DispensationType::updateOrCreate(['name' => $name, 'category' => 'ACTIVITY'], ['is_active' => true]);
+        }
+
+        foreach (['Menjenguk Orang Sakit', 'Takziah / Duka', 'Keperluan Keluarga', 'Kesehatan', 'Urusan Dinas', 'Lainnya'] as $name) {
+            DispensationType::updateOrCreate(['name' => $name, 'category' => 'TEACHER'], ['is_active' => true]);
         }
     }
 }

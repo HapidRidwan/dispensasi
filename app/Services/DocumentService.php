@@ -9,9 +9,15 @@ use Illuminate\Support\Carbon;
 
 class DocumentService
 {
-    public function nextDocumentNumber(): string
+    public function nextDocumentNumber(?string $letterKind = null): string
     {
-        $prefix = 'DSP/SMK/'.Carbon::now()->format('m/Y');
+        $code = match ($letterKind) {
+            Dispensation::KIND_TEACHER_PERMIT => 'SI',
+            Dispensation::KIND_TEACHER_DUTY => 'ST',
+            default => 'DSP',
+        };
+
+        $prefix = $code.'/SMK/'.Carbon::now()->format('m/Y');
 
         $sequence = Document::where('document_number', 'like', $prefix.'/%')->count() + 1;
 
@@ -26,13 +32,18 @@ class DocumentService
 
     public function generate(Dispensation $dispensation): Document
     {
-        $number = $dispensation->document_number ?: $this->nextDocumentNumber();
+        $number = $dispensation->document_number ?: $this->nextDocumentNumber($dispensation->letter_kind);
+        $documentType = match ($dispensation->letter_kind) {
+            Dispensation::KIND_TEACHER_PERMIT => 'IZIN_GURU',
+            Dispensation::KIND_TEACHER_DUTY => 'SURAT_TUGAS',
+            default => 'DISPENSASI',
+        };
 
         $document = Document::updateOrCreate(
             ['dispensation_id' => $dispensation->id],
             [
                 'document_number' => $number,
-                'document_type' => 'DISPENSASI',
+                'document_type' => $documentType,
                 'document_status' => Document::STATUS_GENERATED,
                 'generated_at' => now(),
             ]

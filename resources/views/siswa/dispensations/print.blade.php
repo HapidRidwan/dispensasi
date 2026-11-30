@@ -1,7 +1,8 @@
 @php
     $student = $dispensation->recipients->first()?->student;
     $class = $student?->enrollments->first()?->class?->name ?? '-';
-    $picketTeacher = $dispensation->picketAssignment?->teacher?->user?->name;
+    $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
+    $picketTeacher = $resolvedPicket?->teacher?->user?->name;
 @endphp
 <!DOCTYPE html>
 <html lang="id">

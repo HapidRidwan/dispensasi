@@ -13,6 +13,8 @@ use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\TeacherAssignmentController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Guru\NotificationController as GuruNotificationController;
+use App\Http\Controllers\Picket\PermitController as PicketPermitController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\Student\DispensationController as StudentDispensationController;
@@ -31,12 +33,14 @@ Route::middleware([
 ])->group(function () {
     Route::get('/dashboard', fn () => match (auth()->user()->role) {
         'guru' => redirect()->route('guru.dashboard'),
+        'guru_piket' => redirect()->route('piket.dashboard'),
         'siswa' => redirect()->route('siswa.dashboard'),
         default => redirect()->route('admin.dashboard'),
     })->name('dashboard');
 
     Route::get('/admin/profile', [ProfileController::class, 'show'])->middleware('role:admin')->name('admin.profile');
     Route::get('/guru/profile', [ProfileController::class, 'show'])->middleware('role:guru')->name('guru.profile');
+    Route::get('/piket/profile', [ProfileController::class, 'show'])->middleware('role:guru_piket')->name('guru_piket.profile');
     Route::get('/siswa/profile', [ProfileController::class, 'show'])->middleware('role:siswa')->name('siswa.profile');
 
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
@@ -69,6 +73,7 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
 
     Route::get('/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('teacher-assignments.index');
     Route::post('/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('teacher-assignments.store');
+    Route::post('/teacher-assignments/{teacherAssignment}/notify-picket', [TeacherAssignmentController::class, 'notifyPicket'])->name('teacher-assignments.notify-picket');
     Route::delete('/teacher-assignments/{teacherAssignment}', [TeacherAssignmentController::class, 'destroy'])->name('teacher-assignments.destroy');
 
     Route::get('/dispensation-types', [DispensationTypeController::class, 'index'])->name('dispensation-types.index');
@@ -79,6 +84,8 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
     Route::get('/dispensations', [AdminDispensationController::class, 'index'])->name('dispensations.index');
     Route::get('/dispensations/create', [AdminDispensationController::class, 'create'])->name('dispensations.create');
     Route::post('/dispensations', [AdminDispensationController::class, 'store'])->name('dispensations.store');
+    Route::get('/teacher-permits/create', [AdminDispensationController::class, 'createTeacherPermit'])->name('teacher-permits.create');
+    Route::post('/teacher-permits', [AdminDispensationController::class, 'storeTeacherPermit'])->name('teacher-permits.store');
     Route::get('/activities/create', [AdminDispensationController::class, 'createActivity'])->name('activities.create');
     Route::post('/activities', [AdminDispensationController::class, 'storeActivity'])->name('activities.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -103,6 +110,14 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
 });
 
+Route::middleware(['auth', 'role:guru_piket'])->prefix('piket')->name('piket.')->group(function () {
+    Route::get('/dashboard', [PicketPermitController::class, 'dashboard'])->name('dashboard');
+    Route::get('/permits', [PicketPermitController::class, 'index'])->name('permits.index');
+    Route::get('/permits/{dispensation}', [PicketPermitController::class, 'show'])->name('permits.show');
+    Route::post('/permits/{dispensation}/confirm', [PicketPermitController::class, 'confirm'])->name('permits.confirm');
+    Route::get('/notifications', [PicketPermitController::class, 'notifications'])->name('notifications.index');
+});
+
 Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(function () {
     Route::get('/dashboard', function () {
         $user = auth()->user();
@@ -114,7 +129,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
             ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
             ->select('class_id');
         $relevantDispensations = fn () => Dispensation::query()
-            ->where(function ($query) use ($user, $teacher, $homeroomClassIds) {
+            ->where(function ($query) use ($user, $teacher, $homeroomClassIds): void {
                 $query->where('applicant_user_id', $user->id);
 
                 if ($teacher) {
@@ -125,7 +140,8 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
             });
 
         return view('guru.dashboard.index', [
-            'needVerification' => Dispensation::where('status', 'SUBMITTED')
+            'needVerification' => Dispensation::where('letter_kind', Dispensation::KIND_STUDENT_PERMIT)
+                ->where('status', 'SUBMITTED')
                 ->whereHas('recipients.student.enrollments', fn ($query) => $query
                     ->where('is_active', true)
                     ->whereIn('class_id', $teacher?->assignments()
@@ -136,14 +152,22 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
                         ->pluck('class_id') ?? []))
                 ->count(),
             'mine' => Dispensation::where('applicant_user_id', $user->id)->count(),
-            'activities' => Dispensation::whereHas('responsibles', fn ($query) => $query->where('teacher_id', $teacher?->id))
+            'activities' => Dispensation::where('letter_kind', Dispensation::KIND_TEACHER_DUTY)
+                ->where(function ($query) use ($user, $teacher): void {
+                    $query->where('applicant_user_id', $user->id)
+                        ->orWhereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher?->id));
+                })
                 ->whereIn('status', ['ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
                 ->count(),
             'today' => Dispensation::whereDate('date_start', today())
                 ->whereIn('status', ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'])
                 ->count(),
             'responsible' => Dispensation::with('recipients')
-                ->whereHas('responsibles', fn ($query) => $query->where('teacher_id', $teacher?->id))
+                ->where('letter_kind', Dispensation::KIND_TEACHER_DUTY)
+                ->where(function ($query) use ($user, $teacher): void {
+                    $query->where('applicant_user_id', $user->id)
+                        ->orWhereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher?->id));
+                })
                 ->whereIn('status', ['ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
                 ->latest()
                 ->limit(5)
@@ -158,13 +182,19 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
     Route::get('/dispensations/{dispensation}', [TeacherDispensationController::class, 'show'])->name('dispensations.show');
     Route::post('/dispensations', [TeacherDispensationController::class, 'store'])->name('dispensations.store');
     Route::post('/dispensations/{dispensation}/verify', [TeacherDispensationController::class, 'verify'])->name('dispensations.verify');
+
+    Route::get('/teacher-permits', [TeacherDispensationController::class, 'indexTeacherPermits'])->name('teacher-permits.index');
+    Route::get('/teacher-permits/create', [TeacherDispensationController::class, 'createTeacherPermit'])->name('teacher-permits.create');
+    Route::get('/teacher-permits/{dispensation}', [TeacherDispensationController::class, 'showTeacherPermit'])->name('teacher-permits.show');
+    Route::post('/teacher-permits', [TeacherDispensationController::class, 'storeTeacherPermit'])->name('teacher-permits.store');
+
     Route::get('/activities', [TeacherDispensationController::class, 'indexActivities'])->name('activities.index');
     Route::get('/activities/create', fn () => view('guru.activities.create', [
         'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
     ]))->name('activities.create');
     Route::get('/activities/{dispensation}', [TeacherDispensationController::class, 'showActivity'])->name('activities.show');
     Route::post('/activities', [TeacherDispensationController::class, 'storeActivity'])->name('activities.store');
-    Route::get('/notifications', [App\Http\Controllers\Guru\NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications', [GuruNotificationController::class, 'index'])->name('notifications.index');
 });
 
 Route::middleware(['auth', 'role:siswa'])->prefix('siswa')->name('siswa.')->group(function () {
@@ -172,7 +202,7 @@ Route::middleware(['auth', 'role:siswa'])->prefix('siswa')->name('siswa.')->grou
         $user = auth()->user();
         $studentId = $user->student?->id;
         $visibleDispensations = fn () => Dispensation::query()
-            ->where(function ($query) use ($user, $studentId) {
+            ->where(function ($query) use ($user, $studentId): void {
                 $query->where('applicant_user_id', $user->id)
                     ->orWhereHas('recipients', fn ($recipients) => $recipients->where('student_id', $studentId));
             });
@@ -186,11 +216,11 @@ Route::middleware(['auth', 'role:siswa'])->prefix('siswa')->name('siswa.')->grou
         ]);
     })->name('dashboard');
     Route::get('/dispensations', [StudentDispensationController::class, 'index'])->name('dispensations.index');
-    Route::get('/dispensations/create', fn () => view('siswa.dispensations.create', [
-        'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
-    ]))->name('dispensations.create');
-    Route::get('/dispensations/{dispensation}', [StudentDispensationController::class, 'show'])->name('dispensations.show');
+    Route::get('/dispensations/create', [StudentDispensationController::class, 'create'])->name('dispensations.create');
     Route::post('/dispensations', [StudentDispensationController::class, 'store'])->name('dispensations.store');
+    Route::get('/student-dispensations/create', [StudentDispensationController::class, 'createActivityDispensation'])->name('student-dispensations.create');
+    Route::post('/student-dispensations', [StudentDispensationController::class, 'storeActivityDispensation'])->name('student-dispensations.store');
+    Route::get('/dispensations/{dispensation}', [StudentDispensationController::class, 'show'])->name('dispensations.show');
     Route::get('/notifications', [StudentNotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{notification}/read', [StudentNotificationController::class, 'markRead'])->name('notifications.read');
 });

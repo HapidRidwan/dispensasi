@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\DispensationUpdated;
 use App\Events\NotificationCreated;
 use App\Models\Dispensation;
 use App\Models\Notification;
@@ -35,6 +36,11 @@ class NotificationService
         }
     }
 
+    public function broadcastDispensationChange(Dispensation $dispensation, string $action = 'updated'): void
+    {
+        event(new DispensationUpdated($dispensation, $action));
+    }
+
     public function homeroomTeacherUserIds(Student $student): Collection
     {
         $classIds = $student->enrollments()->where('is_active', true)->pluck('class_id');
@@ -62,6 +68,11 @@ class NotificationService
         return User::where('role', User::ROLE_ADMIN)->where('is_active', true)->pluck('id');
     }
 
+    public function picketUserIds(): Collection
+    {
+        return User::where('role', User::ROLE_GURU_PIKET)->where('is_active', true)->pluck('id');
+    }
+
     public function recipientUserIds(Dispensation $dispensation): Collection
     {
         return $dispensation->recipients()->with('student.user')->get()
@@ -69,56 +80,186 @@ class NotificationService
     }
 
     /**
-     * Notifikasi setelah siswa mengajukan dispensasi pribadi.
+     * Notifikasi setelah siswa mengajukan surat izin pribadi (ke wali kelas).
      */
     public function notifyStudentSubmitted(Dispensation $dispensation): void
     {
         $recipient = $dispensation->recipients()->with('student')->first();
 
-        if ($recipient) {
-            $this->notifyUsers($this->homeroomTeacherUserIds($recipient->student), 'Pengajuan Dispensasi Baru', 'Siswa mengajukan dispensasi: '.$dispensation->title, 'DISPENSATION', $dispensation->id);
+        if ($recipient && $recipient->student) {
+            $this->notifyUsers(
+                $this->homeroomTeacherUserIds($recipient->student),
+                'Pengajuan Surat Izin Siswa',
+                'Siswa mengajukan surat izin: '.$dispensation->title,
+                'DISPENSATION',
+                $dispensation->id,
+            );
         }
+
+        $this->broadcastDispensationChange($dispensation, 'submitted');
     }
 
     /**
-     * Notifikasi setelah guru memverifikasi dispensasi siswa.
+     * Notifikasi setelah siswa mengajukan dispensasi kegiatan/perlombaan langsung ke Tata Usaha.
+     */
+    public function notifyStudentDispensationSubmitted(Dispensation $dispensation): void
+    {
+        $this->notifyUsers(
+            $this->adminUserIds(),
+            'Dispensasi Siswa Baru',
+            'Pengajuan dispensasi "'.$dispensation->title.'" menunggu persetujuan Tata Usaha.',
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, 'submitted');
+    }
+
+    /**
+     * Notifikasi setelah guru memverifikasi surat izin pribadi siswa (ke Guru Piket).
      */
     public function notifyTeacherVerified(Dispensation $dispensation): void
     {
-        $this->notifyUsers($this->adminUserIds(), 'Dispensasi Siap Diverifikasi', 'Dispensasi "'.$dispensation->title.'" telah diverifikasi guru dan menunggu Admin/TU.', 'DISPENSATION', $dispensation->id);
+        if ($dispensation->isStudentPermit()) {
+            $this->notifyUsers(
+                $this->picketUserIds(),
+                'Surat Izin Siswa Siap Konfirmasi',
+                'Surat izin "'.$dispensation->title.'" telah dikonfirmasi wali kelas dan menunggu konfirmasi Guru Piket.',
+                'PERMIT',
+                $dispensation->id,
+            );
+        } else {
+            $this->notifyUsers(
+                $this->adminUserIds(),
+                'Dispensasi Siap Diverifikasi',
+                'Dispensasi "'.$dispensation->title.'" telah diverifikasi guru dan menunggu Tata Usaha.',
+                'DISPENSATION',
+                $dispensation->id,
+            );
+        }
+
+        $this->broadcastDispensationChange($dispensation, 'teacher_verified');
     }
 
     /**
-     * Notifikasi setelah admin menyetujui/menolak.
+     * Notifikasi setelah Guru Piket menyetujui/menolak surat izin pribadi siswa.
+     */
+    public function notifyPicketDecision(Dispensation $dispensation, bool $approved): void
+    {
+        $title = $approved ? 'Surat Izin Disetujui Guru Piket' : 'Surat Izin Ditolak Guru Piket';
+
+        $targets = collect([$dispensation->applicant_user_id])
+            ->merge($this->recipientUserIds($dispensation));
+
+        foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
+            if ($recipient->student) {
+                $targets = $targets->merge($this->homeroomTeacherUserIds($recipient->student));
+            }
+        }
+
+        $this->notifyUsers(
+            $targets->filter(),
+            $title,
+            'Surat izin "'.$dispensation->title.'" '.($approved ? 'disetujui dan siap dicetak oleh Guru Piket / diunduh.' : 'ditolak oleh Guru Piket: '.$dispensation->rejection_reason),
+            'PERMIT',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, $approved ? 'picket_approved' : 'picket_rejected');
+    }
+
+    /**
+     * Notifikasi setelah guru mengajukan dispensasi pribadi atau surat tugas ke Tata Usaha.
+     */
+    public function notifyTeacherDispensationSubmitted(Dispensation $dispensation): void
+    {
+        $label = $dispensation->letter_kind === Dispensation::KIND_TEACHER_DUTY ? 'Surat Tugas' : 'Dispensasi Guru';
+
+        $this->notifyUsers(
+            $this->adminUserIds(),
+            $label.' Baru',
+            $label.' "'.$dispensation->title.'" menunggu persetujuan Tata Usaha.',
+            $dispensation->letter_kind === Dispensation::KIND_TEACHER_DUTY ? 'ACTIVITY' : 'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, 'submitted');
+    }
+
+    /**
+     * Notifikasi setelah Tata Usaha menyetujui/menolak.
      */
     public function notifyAdminDecision(Dispensation $dispensation, bool $approved): void
     {
-        $title = $approved ? 'Dispensasi Disetujui' : 'Dispensasi Ditolak';
+        $title = $approved ? 'Pengajuan Disetujui Tata Usaha' : 'Pengajuan Ditolak Tata Usaha';
 
         $targets = collect([$dispensation->applicant_user_id])
             ->merge($this->recipientUserIds($dispensation))
             ->merge($this->responsibleUserIds($dispensation));
 
         foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
-            $targets = $targets->merge($this->homeroomTeacherUserIds($recipient->student));
+            if ($recipient->student) {
+                $targets = $targets->merge($this->homeroomTeacherUserIds($recipient->student));
+            }
         }
 
-        $this->notifyUsers($targets->filter(), $title, 'Dispensasi "'.$dispensation->title.'" '.($approved ? 'disetujui oleh Admin/TU.' : 'ditolak oleh Admin/TU.'), 'DISPENSATION', $dispensation->id);
+        $this->notifyUsers(
+            $targets->filter(),
+            $title,
+            $dispensation->letterKindLabel().' "'.$dispensation->title.'" '.($approved ? 'disetujui oleh Tata Usaha.' : 'ditolak oleh Tata Usaha.'),
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, $approved ? 'admin_approved' : 'admin_rejected');
     }
 
     /**
-     * Notifikasi untuk kegiatan formal ke semua pihak terkait.
+     * Notifikasi untuk kegiatan / surat tugas ke semua pihak terkait.
      */
     public function notifyActivityApproved(Dispensation $dispensation): void
     {
-        $targets = collect()
+        $targets = collect([$dispensation->applicant_user_id])
             ->merge($this->responsibleUserIds($dispensation))
             ->merge($this->recipientUserIds($dispensation));
 
         foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
-            $targets = $targets->merge($this->homeroomTeacherUserIds($recipient->student));
+            if ($recipient->student) {
+                $targets = $targets->merge($this->homeroomTeacherUserIds($recipient->student));
+            }
         }
 
-        $this->notifyUsers($targets->filter(), 'Kegiatan Disetujui', 'Kegiatan "'.$dispensation->title.'" telah disetujui.', 'ACTIVITY', $dispensation->id);
+        $this->notifyUsers(
+            $targets->filter(),
+            'Surat Tugas & Dispensasi Disetujui',
+            '"'.$dispensation->title.'" telah disetujui oleh Tata Usaha dan masuk ke daftar surat siswa/guru terkait.',
+            'ACTIVITY',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, 'activity_approved');
+    }
+
+    /**
+     * Kirim notifikasi jadwal piket ke guru yang bersangkutan via WebSocket.
+     */
+    public function notifyPicketScheduleAssigned(TeacherAssignment $assignment): bool
+    {
+        $assignment->loadMissing('teacher.user');
+        $user = $assignment->teacher?->user;
+
+        if (! $user || ! $user->is_active || $assignment->assignment_type !== TeacherAssignment::TYPE_DUTY) {
+            return false;
+        }
+
+        $timeRange = substr((string) $assignment->start_time, 0, 5).'–'.substr((string) $assignment->end_time, 0, 5);
+        $this->notifyUsers(
+            [$user->id],
+            'Jadwal Guru Piket',
+            'Anda dijadwalkan menjadi Guru Piket setiap hari '.$assignment->day_of_week.' pukul '.$timeRange.'.',
+            'PICKET_SCHEDULE',
+        );
+
+        return true;
     }
 }

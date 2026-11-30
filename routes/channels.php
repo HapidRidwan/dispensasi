@@ -13,3 +13,7 @@ Broadcast::channel('user.{id}', function ($user, $id) {
 Broadcast::channel('admin', function ($user) {
     return $user->role === 'admin';
 });
+
+Broadcast::channel('guru-piket', function ($user) {
+    return $user->role === 'guru_piket';
+});

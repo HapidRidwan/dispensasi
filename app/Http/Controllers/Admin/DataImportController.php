@@ -223,8 +223,9 @@ class DataImportController extends Controller
 
             if ($dataset === 'dispensation-types' && isset($row['category'])) {
                 $row['category'] = match (Str::lower($row['category'])) {
-                    'siswa', DispensationType::CATEGORY_STUDENT => DispensationType::CATEGORY_STUDENT,
-                    'kegiatan', DispensationType::CATEGORY_ACTIVITY => DispensationType::CATEGORY_ACTIVITY,
+                    'siswa', 'student', strtolower(DispensationType::CATEGORY_STUDENT) => DispensationType::CATEGORY_STUDENT,
+                    'kegiatan', 'activity', strtolower(DispensationType::CATEGORY_ACTIVITY) => DispensationType::CATEGORY_ACTIVITY,
+                    'guru', 'teacher', strtolower(DispensationType::CATEGORY_TEACHER) => DispensationType::CATEGORY_TEACHER,
                     default => $row['category'],
                 };
             }
@@ -260,7 +261,7 @@ class DataImportController extends Controller
                 ],
                 'dispensation-types' => [
                     'name' => ['required', 'string', 'max:255'],
-                    'category' => ['required', 'string', Rule::in([DispensationType::CATEGORY_STUDENT, DispensationType::CATEGORY_ACTIVITY])],
+                    'category' => ['required', 'string', Rule::in([DispensationType::CATEGORY_STUDENT, DispensationType::CATEGORY_ACTIVITY, DispensationType::CATEGORY_TEACHER])],
                     'description' => ['nullable', 'string'],
                 ],
             };

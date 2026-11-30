@@ -28,6 +28,8 @@
     <nav class="flex-1 space-y-1 overflow-y-auto px-4 py-5 text-sm" aria-label="Navigasi utama">
         @if($role === 'admin')
             @include('layouts.partials.menu-admin')
+        @elseif($role === 'guru_piket')
+            @include('layouts.partials.menu-piket')
         @elseif($role === 'guru')
             @include('layouts.partials.menu-guru')
         @else
