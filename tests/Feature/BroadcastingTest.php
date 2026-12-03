@@ -57,9 +57,7 @@ class BroadcastingTest extends TestCase
     public function test_admin_notification_uses_private_admin_channel(): void
     {
         $this->seed();
-        config()->set('broadcasting.default', 'reverb');
-        app(BroadcastManager::class)->forgetDrivers();
-        include base_path('routes/channels.php');
+        $this->usePusherBroadcaster();
 
         $admin = User::where('email', 'admin@sekolah.test')->first();
         $notification = Notification::create([
@@ -78,9 +76,7 @@ class BroadcastingTest extends TestCase
     public function test_user_can_only_subscribe_to_own_channel(): void
     {
         $this->seed();
-        config()->set('broadcasting.default', 'reverb');
-        app(BroadcastManager::class)->forgetDrivers();
-        include base_path('routes/channels.php');
+        $this->usePusherBroadcaster();
 
         $a = User::where('email', 'guru@sekolah.test')->first();
         $b = User::where('email', 'siswa@sekolah.test')->first();
@@ -99,15 +95,23 @@ class BroadcastingTest extends TestCase
     public function test_only_admin_can_subscribe_to_admin_channel(): void
     {
         $this->seed();
-        config()->set('broadcasting.default', 'reverb');
-        app(BroadcastManager::class)->forgetDrivers();
-        include base_path('routes/channels.php');
+        $this->usePusherBroadcaster();
 
         $admin = User::where('email', 'admin@sekolah.test')->first();
         $guru = User::where('email', 'guru@sekolah.test')->first();
 
         $this->actingAs($admin)->postJson('/broadcasting/auth', ['channel_name' => 'private-admin', 'socket_id' => '1234.5678'])->assertOk();
         $this->actingAs($guru)->postJson('/broadcasting/auth', ['channel_name' => 'private-admin', 'socket_id' => '1234.5678'])->assertForbidden();
+    }
+
+    private function usePusherBroadcaster(): void
+    {
+        config()->set('broadcasting.default', 'pusher');
+        config()->set('broadcasting.connections.pusher.key', config('broadcasting.connections.pusher.key') ?: 'test-key');
+        config()->set('broadcasting.connections.pusher.secret', config('broadcasting.connections.pusher.secret') ?: 'test-secret');
+        config()->set('broadcasting.connections.pusher.app_id', config('broadcasting.connections.pusher.app_id') ?: '123456');
+        app(BroadcastManager::class)->forgetDrivers();
+        include base_path('routes/channels.php');
     }
 
     public function test_user_notifications_index_only_returns_own(): void

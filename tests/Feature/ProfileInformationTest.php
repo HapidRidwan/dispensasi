@@ -122,14 +122,22 @@ class ProfileInformationTest extends TestCase
             ->assertSee('Profil Guru')
             ->assertSee('NIP')
             ->assertSee('Navigasi guru')
+            ->assertSee('Menu lainnya')
+            ->assertSee('moreOpen', false)
             ->assertSee('bottom-[calc(5.25rem+env(safe-area-inset-bottom))]', false)
             ->assertSee(route('guru.profile'), false)
             ->assertSee(route('guru.dispensations.create'), false)
             ->assertSee(route('guru.teacher-permits.create'), false)
             ->assertSee(route('guru.activities.create'), false)
+            ->assertSee(route('guru.activities.index'), false)
+            ->assertSee(route('guru.notifications.index'), false)
+            ->assertDontSee('aria-label="Buka sidebar"', false)
             ->assertDontSee('Profil Administrator');
-        if (preg_match('/<nav class="app-bottom-nav.*?<\/nav>/s', $guruProfile->getContent(), $guruNavMatch) === 1) {
+        $guruHtml = $guruProfile->getContent();
+        $this->assertStringContainsString('hidden lg:flex', $guruHtml);
+        if (preg_match('/<nav class="app-bottom-nav.*?<\/nav>/s', $guruHtml, $guruNavMatch) === 1) {
             $this->assertStringNotContainsString('bg-primary text-white', $guruNavMatch[0]);
+            $this->assertStringNotContainsString('aria-controls="app-sidebar"', $guruNavMatch[0]);
         } else {
             $this->fail('Bottom navigation untuk guru tidak ditemukan.');
         }
@@ -141,6 +149,7 @@ class ProfileInformationTest extends TestCase
             ->assertSee('<title>Dispensasi - Profil Tata Usaha</title>', false)
             ->assertSee('Profil Tata Usaha')
             ->assertSee('Tata Usaha (TU)')
+            ->assertSee('aria-label="Buka sidebar"', false)
             ->assertSee(route('admin.profile'), false)
             ->assertDontSee('Profil Siswa')
             ->assertDontSee('app-bottom-nav');
@@ -157,7 +166,10 @@ class ProfileInformationTest extends TestCase
             ->assertSee('toast-message', false)
             ->assertSee(route('piket.notifications.index'), false)
             ->assertSee(route('piket.permits.create'), false)
-            ->assertSee(route('guru_piket.profile'), false);
+            ->assertSee(route('guru_piket.profile'), false)
+            ->assertDontSee('aria-label="Buka sidebar"', false);
+
+        $this->assertStringContainsString('hidden lg:flex', $piketProfile->getContent());
 
         $this->actingAs($piket)->get(route('piket.dashboard'))
             ->assertOk()

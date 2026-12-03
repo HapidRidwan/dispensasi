@@ -23,7 +23,7 @@
          @keydown.escape.window="sidebarOpen = false"
          @app:navigating.window="sidebarOpen = false"
          class="min-h-screen lg:flex">
-        @if(auth()->user()->role !== 'siswa')
+        @if(auth()->user()->role === 'admin')
             <div
                 x-show="sidebarOpen"
                 x-transition:enter="transition ease-out duration-[260ms]"
@@ -44,7 +44,7 @@
             <header class="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
                 <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <div class="flex min-w-0 items-center gap-3">
-                        @if(auth()->user()->role !== 'siswa')
+                        @if(auth()->user()->role === 'admin')
                             <button
                                 type="button"
                                 @click="sidebarReady = true; sidebarOpen = !sidebarOpen"
@@ -109,108 +109,110 @@
 
     <script>
         (function () {
-            if (!window.Echo || !document.getElementById('notif-count')) {
-                return;
-            }
-
-            if (window._notifListenerRegistered) {
-                return;
-            }
-            window._notifListenerRegistered = true;
-
-            const showRealtimeToast = (prefix, e) => {
-                const toast = document.getElementById('toast');
-                const toastMessage = document.getElementById('toast-message');
-                if (toast && toastMessage) {
-                    toastMessage.textContent = (prefix ? prefix + ' ' : '') + (e.title ? e.title + ': ' : '') + (e.message || '');
-                    toast.classList.remove('opacity-0', 'translate-y-3', 'scale-95', 'pointer-events-none');
-                    toast.classList.add('opacity-100', 'translate-y-0', 'scale-100');
-                    clearTimeout(window._toastTimer);
-                    window._toastTimer = setTimeout(() => {
-                        toast.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
-                        toast.classList.add('opacity-0', 'translate-y-3', 'scale-95', 'pointer-events-none');
-                    }, 5000);
-                }
-            };
-
-            const refreshRealtimeContainers = async () => {
-                const targets = document.querySelectorAll('[data-realtime-refresh]');
-                if (!targets.length) {
+            const registerEchoListeners = () => {
+                if (!window.Echo || !document.getElementById('notif-count') || window._notifListenerRegistered) {
                     return;
                 }
+                window._notifListenerRegistered = true;
 
-                try {
-                    const response = await fetch(window.location.href, {
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                    });
-                    if (!response.ok) {
+                const showRealtimeToast = (prefix, e) => {
+                    const toast = document.getElementById('toast');
+                    const toastMessage = document.getElementById('toast-message');
+                    if (toast && toastMessage) {
+                        toastMessage.textContent = (prefix ? prefix + ' ' : '') + (e.title ? e.title + ': ' : '') + (e.message || '');
+                        toast.classList.remove('opacity-0', 'translate-y-3', 'scale-95', 'pointer-events-none');
+                        toast.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+                        clearTimeout(window._toastTimer);
+                        window._toastTimer = setTimeout(() => {
+                            toast.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
+                            toast.classList.add('opacity-0', 'translate-y-3', 'scale-95', 'pointer-events-none');
+                        }, 5000);
+                    }
+                };
+
+                const refreshRealtimeContainers = async () => {
+                    const targets = document.querySelectorAll('[data-realtime-refresh]');
+                    if (!targets.length) {
                         return;
                     }
-                    const html = await response.text();
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-                    targets.forEach((el) => {
-                        const key = el.getAttribute('data-realtime-refresh');
-                        const next = doc.querySelector(`[data-realtime-refresh="${key}"]`);
-                        if (next) {
-                            el.innerHTML = next.innerHTML;
+
+                    try {
+                        const response = await fetch(window.location.href, {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+                        if (!response.ok) {
+                            return;
                         }
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        targets.forEach((el) => {
+                            const key = el.getAttribute('data-realtime-refresh');
+                            const next = doc.querySelector(`[data-realtime-refresh="${key}"]`);
+                            if (next) {
+                                el.innerHTML = next.innerHTML;
+                            }
+                        });
+                    } catch (_) {}
+                };
+
+                window.Echo.private('user.{{ auth()->id() }}')
+                    .listen('.notification.created', (e) => {
+                        const count = document.getElementById('notif-count');
+                        if (count) {
+                            const next = (parseInt(count.textContent || '0') + 1);
+                            count.textContent = next.toString();
+                            count.classList.remove('hidden', 'app-badge-pop');
+                            void count.offsetWidth;
+                            count.classList.add('app-badge-pop');
+                        }
+
+                        const bellIcon = document.getElementById('notif-bell-icon');
+                        if (bellIcon) {
+                            bellIcon.classList.remove('app-bell-ring');
+                            void bellIcon.offsetWidth;
+                            bellIcon.classList.add('app-bell-ring');
+                        }
+
+                        const list = document.getElementById('notif-list');
+                        if (list) {
+                            const item = document.createElement('a');
+                            item.href = '#';
+                            item.className = 'block px-4 py-3 hover:bg-background border-b border-line text-sm';
+                            item.innerHTML = '<div class="font-medium text-ink">' + (e.title || '') + '</div>'
+                                + '<div class="text-xs text-muted mt-0.5">' + (e.message || '') + '</div>';
+                            list.prepend(item);
+                        }
+
+                        showRealtimeToast('', e);
+                    })
+                    .listen('.dispensation.updated', () => {
+                        refreshRealtimeContainers();
                     });
-                } catch (_) {}
+
+                @if(auth()->user()->role === 'admin')
+                window.Echo.private('admin')
+                    .listen('.notification.created', (e) => {
+                        showRealtimeToast('[Tata Usaha]', e);
+                    })
+                    .listen('.dispensation.updated', () => {
+                        refreshRealtimeContainers();
+                    });
+                @endif
+
+                @if(auth()->user()->role === 'guru_piket')
+                window.Echo.private('guru-piket')
+                    .listen('.notification.created', (e) => {
+                        showRealtimeToast('[Guru Piket]', e);
+                    })
+                    .listen('.dispensation.updated', () => {
+                        refreshRealtimeContainers();
+                    });
+                @endif
             };
 
-            window.Echo.private('user.{{ auth()->id() }}')
-                .listen('.notification.created', (e) => {
-                    const count = document.getElementById('notif-count');
-                    if (count) {
-                        const next = (parseInt(count.textContent || '0') + 1);
-                        count.textContent = next.toString();
-                        count.classList.remove('hidden', 'app-badge-pop');
-                        void count.offsetWidth;
-                        count.classList.add('app-badge-pop');
-                    }
-
-                    const bellIcon = document.getElementById('notif-bell-icon');
-                    if (bellIcon) {
-                        bellIcon.classList.remove('app-bell-ring');
-                        void bellIcon.offsetWidth;
-                        bellIcon.classList.add('app-bell-ring');
-                    }
-
-                    const list = document.getElementById('notif-list');
-                    if (list) {
-                        const item = document.createElement('a');
-                        item.href = '#';
-                        item.className = 'block px-4 py-3 hover:bg-background border-b border-line text-sm';
-                        item.innerHTML = '<div class="font-medium text-ink">' + (e.title || '') + '</div>'
-                            + '<div class="text-xs text-muted mt-0.5">' + (e.message || '') + '</div>';
-                        list.prepend(item);
-                    }
-
-                    showRealtimeToast('', e);
-                })
-                .listen('.dispensation.updated', () => {
-                    refreshRealtimeContainers();
-                });
-
-            @if(auth()->user()->role === 'admin')
-            window.Echo.private('admin')
-                .listen('.notification.created', (e) => {
-                    showRealtimeToast('[Tata Usaha]', e);
-                })
-                .listen('.dispensation.updated', () => {
-                    refreshRealtimeContainers();
-                });
-            @endif
-
-            @if(auth()->user()->role === 'guru_piket')
-            window.Echo.private('guru-piket')
-                .listen('.notification.created', (e) => {
-                    showRealtimeToast('[Guru Piket]', e);
-                })
-                .listen('.dispensation.updated', () => {
-                    refreshRealtimeContainers();
-                });
-            @endif
+            registerEchoListeners();
+            window.addEventListener('echo:ready', registerEchoListeners, { once: true });
+            document.addEventListener('DOMContentLoaded', registerEchoListeners, { once: true });
         })();
     </script>
     @stack('scripts')

@@ -161,7 +161,10 @@ class RoleAndLetterWorkflowTest extends TestCase
 
     public function test_only_guru_piket_can_subscribe_to_guru_piket_channel_and_access_piket_routes(): void
     {
-        config()->set('broadcasting.default', 'reverb');
+        config()->set('broadcasting.default', 'pusher');
+        config()->set('broadcasting.connections.pusher.key', config('broadcasting.connections.pusher.key') ?: 'test-key');
+        config()->set('broadcasting.connections.pusher.secret', config('broadcasting.connections.pusher.secret') ?: 'test-secret');
+        config()->set('broadcasting.connections.pusher.app_id', config('broadcasting.connections.pusher.app_id') ?: '123456');
         app(BroadcastManager::class)->forgetDrivers();
         include base_path('routes/channels.php');
 

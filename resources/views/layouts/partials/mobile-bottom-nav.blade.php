@@ -100,7 +100,8 @@
     </div>
 @elseif($role === 'guru')
     @php($guruCreateActive = request()->routeIs('guru.dispensations.create', 'guru.teacher-permits.create', 'guru.activities.create'))
-    <div x-data="{ quickOpen: false }" @keydown.escape.window="quickOpen = false" @app:navigating.window="quickOpen = false" class="lg:hidden">
+    @php($guruMoreActive = request()->routeIs('guru.activities.index', 'guru.activities.show', 'guru.notifications.*', 'guru.profile'))
+    <div x-data="{ quickOpen: false, moreOpen: false }" @keydown.escape.window="quickOpen = false; moreOpen = false" @app:navigating.window="quickOpen = false; moreOpen = false" class="lg:hidden">
         <div x-show="quickOpen"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0"
@@ -110,6 +111,17 @@
              x-transition:leave-end="opacity-0"
              @click="quickOpen = false"
              class="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[2px]"
+             x-cloak></div>
+
+        <div x-show="moreOpen"
+             x-transition:enter="transition ease-out duration-150"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition ease-in duration-100"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             @click="moreOpen = false"
+             class="fixed inset-0 z-40 bg-slate-950/15"
              x-cloak></div>
 
         <div x-show="quickOpen"
@@ -158,6 +170,62 @@
             </div>
         </div>
 
+        <div class="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[55]">
+            <div class="mx-auto flex max-w-xl justify-end px-2">
+                <div x-show="moreOpen"
+                     x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200"
+                     x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+                     x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                     x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+                     class="pointer-events-auto w-52 origin-bottom-right rounded-2xl border border-line bg-white p-1.5 shadow-xl shadow-slate-900/10"
+                     role="menu"
+                     aria-label="Menu lainnya"
+                     x-cloak>
+                    <a href="{{ route('guru.activities.index') }}"
+                       @click="moreOpen = false"
+                       role="menuitem"
+                       @class([
+                           'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                           'bg-blue-50 text-primary' => request()->routeIs('guru.activities.*') && !request()->routeIs('guru.activities.create'),
+                           'text-slate-700 hover:bg-slate-50 hover:text-ink' => !request()->routeIs('guru.activities.*') || request()->routeIs('guru.activities.create'),
+                       ])>
+                        <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        Surat Tugas
+                    </a>
+                    <a href="{{ route('guru.notifications.index') }}"
+                       @click="moreOpen = false"
+                       role="menuitem"
+                       @class([
+                           'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                           'bg-blue-50 text-primary' => request()->routeIs('guru.notifications.*'),
+                           'text-slate-700 hover:bg-slate-50 hover:text-ink' => !request()->routeIs('guru.notifications.*'),
+                       ])>
+                        <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        Notifikasi
+                    </a>
+                    <a href="{{ route('guru.profile') }}"
+                       @click="moreOpen = false"
+                       role="menuitem"
+                       @class([
+                           'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                           'bg-blue-50 text-primary' => request()->routeIs('guru.profile'),
+                           'text-slate-700 hover:bg-slate-50 hover:text-ink' => !request()->routeIs('guru.profile'),
+                       ])>
+                        <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z"/>
+                        </svg>
+                        Profil
+                    </a>
+                </div>
+            </div>
+        </div>
+
         <nav class="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,39,64,0.06)] backdrop-blur" data-bottom-nav aria-label="Navigasi guru">
             <div class="mx-auto grid h-[4.5rem] max-w-xl grid-cols-5 px-1">
                 <a href="{{ route('guru.dashboard') }}"
@@ -180,7 +248,7 @@
                     </span>
                     Izin Siswa
                 </a>
-                <button type="button" @click="quickOpen = !quickOpen; sidebarOpen = false"
+                <button type="button" @click="moreOpen = false; quickOpen = !quickOpen"
                         class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-all duration-200"
                         :class="(quickOpen || @js($guruCreateActive)) ? 'text-primary' : 'text-muted hover:text-ink'"
                         :aria-expanded="quickOpen.toString()">
@@ -202,13 +270,13 @@
                     </span>
                     Dispensasi
                 </a>
-                <button type="button" @click="quickOpen = false; sidebarOpen = !sidebarOpen"
-                        aria-controls="app-sidebar"
-                        :aria-expanded="sidebarOpen.toString()"
-                        class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-muted transition-all duration-200 hover:text-ink"
-                        :class="sidebarOpen ? 'text-primary' : 'text-muted'">
+                <button type="button" @click="quickOpen = false; moreOpen = !moreOpen"
+                        :aria-expanded="moreOpen.toString()"
+                        aria-haspopup="menu"
+                        class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-all duration-200"
+                        :class="(moreOpen || @js($guruMoreActive)) ? 'text-primary' : 'text-muted hover:text-ink'">
                     <span class="flex h-8 w-10 items-center justify-center rounded-xl transition-all duration-200"
-                          :class="sidebarOpen ? 'bg-blue-50 -translate-y-0.5' : ''">
+                          :class="(moreOpen || @js($guruMoreActive)) ? 'bg-blue-50 -translate-y-0.5' : ''">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>

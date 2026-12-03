@@ -2,7 +2,7 @@
 
 <aside
     id="app-sidebar"
-    class="app-sidebar max-lg:fixed max-lg:inset-y-0 max-lg:left-0 z-[60] {{ $role === 'siswa' ? 'hidden lg:flex' : 'flex' }} w-72 flex-col border-r border-line bg-white text-ink shadow-xl shadow-slate-900/5 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:flex-shrink-0 lg:shadow-none"
+    class="app-sidebar max-lg:fixed max-lg:inset-y-0 max-lg:left-0 z-[60] {{ $role === 'admin' ? 'flex' : 'hidden lg:flex' }} w-72 flex-col border-r border-line bg-white text-ink shadow-xl shadow-slate-900/5 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:flex-shrink-0 lg:shadow-none"
     :class="[
         sidebarReady ? 'max-lg:transition-[transform,opacity] max-lg:duration-[360ms] max-lg:ease-[cubic-bezier(0.16,1,0.3,1)]' : '',
         sidebarOpen ? 'app-sidebar-open max-lg:translate-x-0 max-lg:opacity-100' : 'max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none'
