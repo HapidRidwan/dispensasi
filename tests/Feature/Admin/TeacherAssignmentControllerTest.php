@@ -81,6 +81,7 @@ class TeacherAssignmentControllerTest extends TestCase
         $this->actingAs($admin)->post('/admin/teacher-assignments', [
             'teacher_ids' => [$teacher->id],
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'security_name' => 'Budi Santoso',
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -89,11 +90,18 @@ class TeacherAssignmentControllerTest extends TestCase
         $this->assertDatabaseHas('teacher_assignments', [
             'teacher_id' => $teacher->id,
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'security_name' => 'Budi Santoso',
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
             'end_time' => '15:00',
             'is_active' => true,
         ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/teacher-assignments')
+            ->assertOk()
+            ->assertSee('Nama Security')
+            ->assertSee('Security: Budi Santoso');
     }
 
     public function test_admin_can_assign_multiple_teachers_to_one_picket_schedule(): void

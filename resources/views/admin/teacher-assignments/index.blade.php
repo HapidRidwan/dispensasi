@@ -33,6 +33,9 @@
                                 <td class="px-5 py-3 text-muted">
                                     @if($a->assignment_type === 'DUTY')
                                         {{ $a->day_of_week }} · {{ substr($a->start_time, 0, 5) }}–{{ substr($a->end_time, 0, 5) }}
+                                        @if($a->security_name)
+                                            <span class="block">Security: {{ $a->security_name }}</span>
+                                        @endif
                                     @elseif($a->assignment_type === 'EXTRACURRICULAR')
                                         {{ $a->activity_name }}
                                     @else
@@ -109,6 +112,14 @@
                         @error('teacher_ids')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                         @error('teacher_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>
+                    <x-ui.input
+                        label="Nama Security"
+                        name="security_name"
+                        :value="old('security_name')"
+                        x-bind:disabled="assignmentType !== 'DUTY'"
+                        placeholder="Nama petugas keamanan"
+                    />
+                    @error('security_name')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                     <x-ui.select label="Hari Piket" name="day_of_week">
                         <option value="">Pilih hari</option>
                         @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)

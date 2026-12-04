@@ -76,6 +76,7 @@ class DispensationFlowTest extends TestCase
         $assignment = TeacherAssignment::create([
             'teacher_id' => $teacher->id,
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'security_name' => 'Budi Santoso',
             'day_of_week' => $days[now()->dayOfWeekIso],
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -125,11 +126,12 @@ class DispensationFlowTest extends TestCase
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
             ->assertSee('<table class="school-header">', false)
-            ->assertSee('<col class="logo-column">', false)
+            ->assertSee('<td class="logo-cell">', false)
             ->assertSee('<table class="fields">', false)
-            ->assertSee('<col class="label-column">', false)
-            ->assertSee('<col class="separator-column">', false)
+            ->assertSee('<td class="label">', false)
+            ->assertSee('<td class="separator">:', false)
             ->assertSee('<table class="signature-row">', false)
+            ->assertSee('Budi Santoso')
             ->assertSee($guru->name)
             ->assertSee('KELUAR');
 
@@ -138,6 +140,7 @@ class DispensationFlowTest extends TestCase
             ->get(route('dispensations.print', $d))
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
+            ->assertSee('Budi Santoso')
             ->assertSee($guru->name);
     }
 
