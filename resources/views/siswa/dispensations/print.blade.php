@@ -21,8 +21,10 @@
         .toolbar button { background: #174a64; }
         .toolbar button:hover { background: #123a50; }
         .paper { width: 148mm; min-height: 210mm; margin: 0 auto 20px; padding: 10mm 11mm; background: white; box-shadow: 0 3px 18px #17212b24; }
-        .school-header { display: grid; grid-template-columns: 22mm 1fr 22mm; align-items: center; gap: 4mm; border-bottom: 2px solid #4b5357; padding-bottom: 3mm; text-align: center; }
-        .school-header img { width: 20mm; height: 20mm; object-fit: contain; }
+        .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; text-align: center; }
+        .school-header td { padding-bottom: 3mm; vertical-align: middle; }
+        .school-header .logo-cell { width: 22mm; }
+        .school-header img { display: block; width: 20mm; height: 20mm; margin: 0 auto; object-fit: contain; }
         .school-header p { margin: 0; font-size: 9pt; line-height: 1.35; }
         .school-header strong { display: block; margin: 1mm 0; font-size: 12pt; }
         .school-header .school-name { font-size: 10pt; font-weight: 700; }
@@ -32,10 +34,14 @@
         .selected { font-weight: 700; }
         .not-selected { text-decoration: line-through; }
         .intro, .closing { font-size: 9.5pt; line-height: 1.5; }
-        .fields { display: grid; grid-template-columns: 30mm 4mm 1fr; row-gap: 3mm; margin: 3mm 0 12mm; font-size: 10pt; }
-        .value { min-height: 6mm; border-bottom: 1px dotted #73797c; font-weight: 600; overflow-wrap: anywhere; }
-        .signature-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18mm; margin-top: 9mm; text-align: center; font-size: 9pt; }
-        .signature { min-height: 34mm; }
+        .fields { width: 100%; margin: 3mm 0 12mm; border-collapse: separate; border-spacing: 0 3mm; table-layout: fixed; font-size: 10pt; }
+        .fields td { padding: 0; vertical-align: top; }
+        .fields .label { width: 30mm; }
+        .fields .separator { width: 4mm; }
+        .value { min-height: 6mm; border-bottom: 1px dotted #73797c; font-weight: 600; overflow-wrap: anywhere; word-wrap: break-word; }
+        .signature-row { width: 100%; margin-top: 9mm; border-collapse: collapse; table-layout: fixed; text-align: center; font-size: 9pt; }
+        .signature-row td { width: 50%; padding: 0 9mm; vertical-align: top; }
+        .signature { height: 34mm; }
         .signature-name { margin-top: 22mm; border-top: 1px solid #565b5e; padding-top: 1mm; }
         @page { size: A5 portrait; margin: 0; }
         @media print {
@@ -45,10 +51,10 @@
         }
         @media screen and (max-width: 600px) {
             .paper { width: min(100%, 148mm); min-height: 0; padding: 7mm; }
-            .school-header { grid-template-columns: 15mm 1fr 15mm; gap: 2mm; }
+            .school-header .logo-cell { width: 15mm; }
             .school-header img { width: 14mm; height: 14mm; }
             .school-header strong { font-size: 10pt; }
-            .signature-row { gap: 8mm; }
+            .signature-row td { padding: 0 4mm; }
         }
         @if($pdfMode)
             body { background: white; }
@@ -64,14 +70,20 @@
         </div>
     @endunless
     <main class="paper">
-        <header class="school-header">
-            <img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
-            <div>
-                <p>YAYASAN PENDIDIKAN SUMEDANG</p>
-                <strong>SEKOLAH MENENGAH KEJURUAN</strong>
-                <p class="school-name">SMK INFORMATIKA SUMEDANG</p>
-            </div>
-            <img src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
+        <header>
+            <table class="school-header">
+                <tbody>
+                    <tr>
+                        <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                        <td>
+                            <p>YAYASAN PENDIDIKAN SUMEDANG</p>
+                            <strong>SEKOLAH MENENGAH KEJURUAN</strong>
+                            <p class="school-name">SMK INFORMATIKA SUMEDANG</p>
+                        </td>
+                        <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                    </tr>
+                </tbody>
+            </table>
         </header>
         <div class="address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</div>
 
@@ -79,26 +91,36 @@
         <p class="subtitle"><span class="{{ $dispensation->permit_direction === 'KELUAR' ? 'selected' : 'not-selected' }}">KELUAR</span> / <span class="{{ $dispensation->permit_direction === 'MASUK' ? 'selected' : 'not-selected' }}">MASUK</span> KELAS</p>
 
         <p class="intro">Memberikan izin kepada:</p>
-        <div class="fields">
-            <span>Nama</span><span>:</span><span class="value">{{ $student?->user?->name ?? '-' }}</span>
-            <span>Kelas</span><span>:</span><span class="value">{{ $class }}</span>
-            <span>Hari, tanggal</span><span>:</span><span class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</span>
-            <span>Jam</span><span>:</span><span class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</span>
-            <span>Alasan</span><span>:</span><span class="value">{{ $dispensation->reason }}</span>
-        </div>
+        <table class="fields">
+            <tbody>
+                <tr><td class="label">Nama</td><td class="separator">:</td><td class="value">{{ $student?->user?->name ?? '-' }}</td></tr>
+                <tr><td class="label">Kelas</td><td class="separator">:</td><td class="value">{{ $class }}</td></tr>
+                <tr><td class="label">Hari, tanggal</td><td class="separator">:</td><td class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</td></tr>
+                <tr><td class="label">Jam</td><td class="separator">:</td><td class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
+                <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
+            </tbody>
+        </table>
 
         <p class="closing">Demikian keterangan ini untuk digunakan sebagaimana mestinya.</p>
-        <div class="signature-row">
-            <div class="signature">
-                <div>Security,</div>
-                <div class="signature-name">&nbsp;</div>
-            </div>
-            <div class="signature">
-                <div>Sumedang, {{ $dispensation->date_start->locale('id')->translatedFormat('d F Y') }}</div>
-                <div>Guru Piket,</div>
-                <div class="signature-name">{{ $picketTeacher ?? '( ................................ )' }}</div>
-            </div>
-        </div>
+        <table class="signature-row">
+            <tbody>
+                <tr>
+                    <td>
+                        <div class="signature">
+                            <div>Security,</div>
+                            <div class="signature-name">&nbsp;</div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="signature">
+                            <div>Sumedang, {{ $dispensation->date_start->locale('id')->translatedFormat('d F Y') }}</div>
+                            <div>Guru Piket,</div>
+                            <div class="signature-name">{{ $picketTeacher ?? '( ................................ )' }}</div>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
     </main>
 </body>
 </html>

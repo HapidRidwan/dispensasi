@@ -124,6 +124,9 @@ class DispensationFlowTest extends TestCase
             ->get(route('dispensations.print', $d))
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
+            ->assertSee('<table class="school-header">', false)
+            ->assertSee('<table class="fields">', false)
+            ->assertSee('<table class="signature-row">', false)
             ->assertSee($guru->name)
             ->assertSee('KELUAR');
 
