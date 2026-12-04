@@ -119,6 +119,7 @@ class DispensationFlowTest extends TestCase
         $download = $this->actingAs($guruPiket)->get(route('dispensations.download', $d));
         $download->assertDownload();
         $this->assertStringStartsWith('%PDF', $download->getContent());
+        $this->assertSame(1, preg_match('/\/MediaBox\s+\[0\.000\s+0\.000\s+419\.\d+\s+595\.\d+\]/', $download->getContent()));
 
         $this->flushSession();
         $this->actingAs($guruPiket)

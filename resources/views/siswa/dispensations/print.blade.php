@@ -22,7 +22,7 @@
         .toolbar button { background: #174a64; }
         .toolbar button:hover { background: #123a50; }
         .paper { width: 148mm; min-height: 210mm; margin: 0 auto 20px; padding: 10mm 11mm; background: white; box-shadow: 0 3px 18px #17212b24; }
-        .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; table-layout: fixed; text-align: center; }
+        .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; text-align: center; }
         .school-header td { padding-bottom: 3mm; vertical-align: middle; }
         .school-header .logo-cell { width: 22mm; }
         .school-header img { display: block; width: 20mm; height: 20mm; margin: 0 auto; object-fit: contain; }
@@ -35,7 +35,7 @@
         .selected { font-weight: 700; }
         .not-selected { text-decoration: line-through; }
         .intro, .closing { font-size: 9.5pt; line-height: 1.5; }
-        .fields { width: 100%; margin: 3mm 0 12mm; border-collapse: separate; border-spacing: 0 3mm; table-layout: fixed; font-size: 10pt; }
+        .fields { width: 100%; margin: 3mm 0 12mm; border-collapse: separate; border-spacing: 0 3mm; font-size: 10pt; }
         .fields td { padding: 0; vertical-align: top; }
         .fields .label { width: 30mm; }
         .fields .separator { width: 4mm; }
