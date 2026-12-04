@@ -9,9 +9,13 @@ use App\Models\Dispensation;
 use App\Models\DispensationType;
 use App\Models\SchoolSignatory;
 use App\Models\Student;
+use App\Models\TeacherAssignment;
 use App\Services\DispensationService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DispensationController extends Controller
@@ -59,6 +63,15 @@ class DispensationController extends Controller
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
+            'extracurricularAssignments' => TeacherAssignment::query()
+                ->with('teacher.user')
+                ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
+                ->where('is_active', true)
+                ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
+                ->orderBy('activity_name')
+                ->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
         ]);
     }
@@ -127,6 +140,18 @@ class DispensationController extends Controller
                 default => route('siswa.dispensations.show', $dispensation),
             },
         ]);
+    }
+
+    public function download(Request $request, Dispensation $dispensation): Response
+    {
+        $printView = $this->print($request, $dispensation);
+        $isStudentPermit = $dispensation->isStudentPermit();
+        $filename = Str::slug($dispensation->document_number ?: $dispensation->title).'.pdf';
+
+        return Pdf::loadHTML($printView->with('pdfMode', true)->render())
+            ->setOption('chroot', public_path())
+            ->setPaper($isStudentPermit ? 'a5' : 'a4')
+            ->download($filename);
     }
 
     public function store(StoreStudentDispensationRequest $request, DispensationService $service): RedirectResponse

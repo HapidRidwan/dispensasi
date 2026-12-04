@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Events\DispensationUpdated;
 use App\Events\NotificationCreated;
+use App\Events\TeacherAssignmentUpdated;
 use App\Models\Dispensation;
 use App\Models\DispensationType;
 use App\Models\Student;
@@ -33,8 +34,15 @@ class RoleAndLetterWorkflowTest extends TestCase
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
         $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $mentor = Teacher::where('user_id', User::where('email', 'guru2@sekolah.test')->value('id'))->firstOrFail();
         $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
         $activityType = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        TeacherAssignment::create([
+            'teacher_id' => $mentor->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => $activityType->name,
+            'is_active' => true,
+        ]);
 
         $this->actingAs($siswa)->get('/siswa/student-dispensations/create')->assertOk();
 
@@ -55,9 +63,16 @@ class RoleAndLetterWorkflowTest extends TestCase
         $this->assertSame(Dispensation::KIND_STUDENT_DISPENSATION, $dispensation->letter_kind);
         $this->assertSame(Dispensation::STATUS_ADMIN_REVIEW, $dispensation->status);
         $this->assertCount(2, $dispensation->recipients);
+        $this->assertDatabaseHas('dispensation_responsibles', [
+            'dispensation_id' => $dispensation->id,
+            'teacher_id' => $mentor->id,
+            'responsibility_type' => 'PEMBIMBING',
+        ]);
 
         // Langsung ke TU: notifikasi ke TU, tidak ke Guru Piket
         $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'dispensation_id' => $dispensation->id]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $mentor->user_id, 'dispensation_id' => $dispensation->id]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $guru->id, 'dispensation_id' => $dispensation->id]);
         $this->assertDatabaseMissing('notifications', ['user_id' => $guruPiket->id, 'dispensation_id' => $dispensation->id]);
 
         // Wali Kelas & Guru Piket tidak dapat memverifikasi/konfirmasi dispensasi lomba
@@ -79,6 +94,11 @@ class RoleAndLetterWorkflowTest extends TestCase
             ->assertSee('Lomba LKS Web Tech')
             ->assertSee($teammate->user->name)
             ->assertDontSee('ORGANISASI SISWA INTRA SEKOLAH');
+
+        $download = $this->actingAs($teammate->user)
+            ->get(route('dispensations.download', $dispensation));
+        $download->assertDownload();
+        $this->assertStringStartsWith('%PDF', $download->getContent());
     }
 
     public function test_guru_can_submit_teacher_permit_directly_to_tata_usaha_and_print_official_letter(): void
@@ -126,9 +146,24 @@ class RoleAndLetterWorkflowTest extends TestCase
             ->assertSee($guru->name);
     }
 
+    public function test_student_activity_requires_a_matching_or_selected_mentor(): void
+    {
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $activityType = DispensationType::where('name', 'Lomba')->firstOrFail();
+
+        $this->actingAs($siswa)->post('/siswa/student-dispensations', [
+            'type_id' => $activityType->id,
+            'title' => 'Lomba Tanpa Pembimbing',
+            'reason' => 'Mengikuti perlombaan.',
+            'date_start' => now()->toDateString(),
+        ])->assertSessionHasErrors('responsible_teacher_id');
+
+        $this->assertDatabaseMissing('dispensations', ['title' => 'Lomba Tanpa Pembimbing']);
+    }
+
     public function test_tata_usaha_can_create_guru_piket_account_and_notify_scheduled_picket_teachers_via_websocket(): void
     {
-        Event::fake([NotificationCreated::class, DispensationUpdated::class]);
+        Event::fake([NotificationCreated::class, DispensationUpdated::class, TeacherAssignmentUpdated::class]);
 
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
@@ -145,7 +180,7 @@ class RoleAndLetterWorkflowTest extends TestCase
         $this->assertDatabaseHas('users', ['username' => 'piket2', 'role' => User::ROLE_GURU_PIKET]);
 
         $this->actingAs($admin)->post('/admin/teacher-assignments', [
-            'teacher_id' => $teacher->id,
+            'teacher_ids' => [$teacher->id],
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
             'day_of_week' => 'Selasa',
             'start_time' => '07:00',

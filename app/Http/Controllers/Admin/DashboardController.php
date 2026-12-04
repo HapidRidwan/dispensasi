@@ -54,6 +54,13 @@ class DashboardController extends Controller
         $query = $this->reports->queryByPeriod($context['start'], $context['end']);
         $filename = 'laporan-dispensasi-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xlsx';
 
-        return $this->reports->streamExcelExport($query, $filename, 'Dispensasi');
+        return $this->reports->streamDashboardExport(
+            $query,
+            $filename,
+            $context,
+            Dispensation::whereIn('status', ['SUBMITTED', 'TEACHER_VERIFIED', 'ADMIN_REVIEW'])->count(),
+            Dispensation::whereIn('status', ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'])->count(),
+            Student::count(),
+        );
     }
 }

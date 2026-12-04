@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Document;
+use App\Services\NotificationService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DocumentController extends Controller
@@ -52,24 +56,49 @@ class DocumentController extends Controller
         ]);
     }
 
-    public function sign(Request $request, Document $document): RedirectResponse
+    public function download(Document $document): Response
+    {
+        $document->load([
+            'dispensation.type',
+            'dispensation.applicant.teacher',
+            'dispensation.responsibles.teacher.user',
+            'dispensation.recipients.student.user',
+            'dispensation.recipients.student.enrollments.class',
+        ]);
+
+        return Pdf::loadView('prints.official-letter', [
+            'document' => $document,
+            'dispensation' => $document->dispensation,
+            'forStudent' => null,
+            'backUrl' => route('admin.documents.show', $document),
+            'pdfMode' => true,
+        ])
+            ->setOption('chroot', public_path())
+            ->setPaper('a4')
+            ->download(Str::slug($document->document_number).'.pdf');
+    }
+
+    public function sign(Request $request, Document $document, NotificationService $notifications): RedirectResponse
     {
         $document->update(['signed_at' => now(), 'document_status' => Document::STATUS_SIGNED]);
+        $notifications->broadcastDispensationChange($document->dispensation, 'document_signed');
 
         return back()->with('status', 'Dokumen ditandatangani.');
     }
 
-    public function stamp(Request $request, Document $document): RedirectResponse
+    public function stamp(Request $request, Document $document, NotificationService $notifications): RedirectResponse
     {
         $document->update(['stamped_at' => now(), 'document_status' => Document::STATUS_STAMPED]);
+        $notifications->broadcastDispensationChange($document->dispensation, 'document_stamped');
 
         return back()->with('status', 'Dokumen distempel.');
     }
 
-    public function finalize(Request $request, Document $document): RedirectResponse
+    public function finalize(Request $request, Document $document, NotificationService $notifications): RedirectResponse
     {
         $document->update(['finalized_at' => now(), 'document_status' => Document::STATUS_FINAL]);
         $document->dispensation->update(['status' => 'FINALIZED']);
+        $notifications->broadcastDispensationChange($document->dispensation, 'document_finalized');
 
         return back()->with('status', 'Dokumen difinalisasi.');
     }

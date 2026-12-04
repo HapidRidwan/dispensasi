@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Events\NotificationCreated;
+use App\Events\TeacherAssignmentUpdated;
 use App\Models\DispensationType;
 use App\Models\Notification;
+use App\Models\Teacher;
+use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -52,6 +56,28 @@ class BroadcastingTest extends TestCase
 
         $this->assertContains('private-user.'.$user->id, $channels->all());
         $this->assertInstanceOf(ShouldBroadcastNow::class, $event);
+        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, $event);
+        $this->assertSame(route('guru.notifications.index'), $event->broadcastWith()['url']);
+    }
+
+    public function test_teacher_assignment_update_broadcasts_to_the_assignee_and_admin(): void
+    {
+        $this->seed();
+        $teacher = Teacher::where('user_id', User::where('email', 'guru2@sekolah.test')->value('id'))->firstOrFail();
+        $assignment = TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => 'OSIS',
+            'is_active' => true,
+        ]);
+
+        $event = new TeacherAssignmentUpdated($assignment, 'assigned');
+        $channels = collect($event->broadcastOn())->map(fn ($channel) => $channel->name)->all();
+
+        $this->assertContains('private-user.'.$teacher->user_id, $channels);
+        $this->assertContains('private-admin', $channels);
+        $this->assertSame('OSIS', $event->broadcastWith()['activity_name']);
+        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, $event);
     }
 
     public function test_admin_notification_uses_private_admin_channel(): void

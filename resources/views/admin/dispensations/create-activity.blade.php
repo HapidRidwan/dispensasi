@@ -45,7 +45,6 @@
                 <x-ui.input label="Alamat Lengkap" name="address" :value="old('address')" :error="$errors->first('address')" />
                 <x-ui.input label="Deskripsi / Keperluan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
             </div>
-
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Penanggung Jawab & Pembimbing</h3>
                 <div class="grid sm:grid-cols-3 gap-4">

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\DispensationUpdated;
 use App\Events\NotificationCreated;
+use App\Events\TeacherAssignmentUpdated;
 use App\Models\Dispensation;
 use App\Models\Notification;
 use App\Models\Student;
@@ -108,6 +109,29 @@ class NotificationService
             $this->adminUserIds(),
             'Dispensasi Siswa Baru',
             'Pengajuan dispensasi "'.$dispensation->title.'" menunggu persetujuan Tata Usaha.',
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $this->notifyUsers(
+            $this->responsibleUserIds($dispensation),
+            'Dispensasi Kegiatan Perlu Diketahui',
+            'Pengajuan dispensasi "'.$dispensation->title.'" memerlukan perhatian pembina atau pembimbing kegiatan.',
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $homeroomUserIds = collect();
+        foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
+            if ($recipient->student) {
+                $homeroomUserIds = $homeroomUserIds->merge($this->homeroomTeacherUserIds($recipient->student));
+            }
+        }
+
+        $this->notifyUsers(
+            $homeroomUserIds,
+            'Dispensasi Siswa untuk Diketahui',
+            'Pengajuan dispensasi "'.$dispensation->title.'" diajukan oleh siswa perwalian Anda.',
             'DISPENSATION',
             $dispensation->id,
         );
@@ -253,13 +277,41 @@ class NotificationService
         }
 
         $timeRange = substr((string) $assignment->start_time, 0, 5).'–'.substr((string) $assignment->end_time, 0, 5);
-        $this->notifyUsers(
-            [$user->id],
-            'Jadwal Guru Piket',
+        $this->notifyTeacherAssignmentChanged(
+            $assignment,
+            'assigned',
             'Anda dijadwalkan menjadi Guru Piket setiap hari '.$assignment->day_of_week.' pukul '.$timeRange.'.',
-            'PICKET_SCHEDULE',
         );
 
         return true;
+    }
+
+    public function notifyTeacherAssignmentChanged(TeacherAssignment $assignment, string $action, ?string $message = null): void
+    {
+        $assignment->loadMissing('teacher.user', 'class');
+        $user = $assignment->teacher?->user;
+
+        event(new TeacherAssignmentUpdated($assignment, $action));
+
+        if (! $user || ! $user->is_active) {
+            return;
+        }
+
+        $description = $message ?? match ($action) {
+            'assigned' => match ($assignment->assignment_type) {
+                TeacherAssignment::TYPE_HOMEROOM => 'Anda ditugaskan sebagai wali kelas '.$assignment->class?->name.'.',
+                TeacherAssignment::TYPE_EXTRACURRICULAR => 'Anda ditugaskan sebagai pembina '.$assignment->activity_name.'.',
+                default => 'Penugasan guru Anda telah diperbarui.',
+            },
+            'removed' => 'Penugasan '.($assignment->activity_name ?: $assignment->class?->name ?: 'guru').' telah dinonaktifkan.',
+            default => 'Penugasan guru Anda telah diperbarui.',
+        };
+
+        $this->notifyUsers(
+            [$user->id],
+            'Penugasan Guru Diperbarui',
+            $description,
+            $assignment->assignment_type === TeacherAssignment::TYPE_DUTY ? 'PICKET_SCHEDULE' : 'TEACHER_ASSIGNMENT',
+        );
     }
 }

@@ -50,6 +50,7 @@ Route::middleware([
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
     Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
     Route::get('/dispensations/{dispensation}/print', [StudentDispensationController::class, 'print'])->name('dispensations.print');
+    Route::get('/dispensations/{dispensation}/download', [StudentDispensationController::class, 'download'])->name('dispensations.download');
 });
 
 Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')->name('admin.')->group(function () {
@@ -110,6 +111,7 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
 
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::get('/documents/{document}/print', [DocumentController::class, 'print'])->name('documents.print');
+    Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
     Route::get('/documents/{document}', [DocumentController::class, 'show'])->name('documents.show');
     Route::post('/documents/{document}/sign', [DocumentController::class, 'sign'])->name('documents.sign');
     Route::post('/documents/{document}/stamp', [DocumentController::class, 'stamp'])->name('documents.stamp');
@@ -151,6 +153,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
                     $query->orWhereHas('recipients.student.enrollments', fn ($enrollments) => $enrollments
                         ->where('is_active', true)
                         ->whereIn('class_id', $homeroomClassIds));
+                    $query->orWhereHas('responsibles', fn ($responsibles) => $responsibles->where('teacher_id', $teacher->id));
                 }
             });
 
@@ -191,6 +194,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
         ]);
     })->name('dashboard');
     Route::get('/dispensations', [TeacherDispensationController::class, 'index'])->name('dispensations.index');
+    Route::get('/assignments', [TeacherDispensationController::class, 'assignments'])->name('assignments.index');
     Route::get('/dispensations/create', fn () => view('guru.dispensations.create', [
         'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
     ]))->name('dispensations.create');

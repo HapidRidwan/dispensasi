@@ -79,7 +79,7 @@ class TeacherAssignmentControllerTest extends TestCase
         $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
 
         $this->actingAs($admin)->post('/admin/teacher-assignments', [
-            'teacher_id' => $teacher->id,
+            'teacher_ids' => [$teacher->id],
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
@@ -94,6 +94,55 @@ class TeacherAssignmentControllerTest extends TestCase
             'end_time' => '15:00',
             'is_active' => true,
         ]);
+    }
+
+    public function test_admin_can_assign_multiple_teachers_to_one_picket_schedule(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teachers = Teacher::query()->whereIn('user_id', User::whereIn('email', [
+            'guru@sekolah.test',
+            'guru2@sekolah.test',
+        ])->pluck('id'))->get();
+
+        $this->actingAs($admin)->post('/admin/teacher-assignments', [
+            'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'teacher_ids' => $teachers->pluck('id')->all(),
+            'day_of_week' => 'Rabu',
+            'start_time' => '07:00',
+            'end_time' => '15:00',
+        ])->assertRedirect();
+
+        $this->assertSame(2, TeacherAssignment::query()
+            ->where('assignment_type', TeacherAssignment::TYPE_DUTY)
+            ->where('day_of_week', 'Rabu')
+            ->count());
+        foreach ($teachers as $teacher) {
+            $this->assertDatabaseHas('notifications', [
+                'user_id' => $teacher->user_id,
+                'notification_type' => 'PICKET_SCHEDULE',
+            ]);
+        }
+    }
+
+    public function test_teacher_can_view_their_extracurricular_assignment(): void
+    {
+        $this->seed();
+        $teacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
+        $teacher = Teacher::where('user_id', $teacherUser->id)->firstOrFail();
+        TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => 'OSIS',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->get('/guru/assignments')
+            ->assertOk()
+            ->assertSee('Pembina Ekstrakurikuler')
+            ->assertSee('OSIS');
     }
 
     public function test_migration_backfills_missing_homeroom_dates_from_the_school_year(): void

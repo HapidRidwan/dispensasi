@@ -115,6 +115,11 @@ class DispensationFlowTest extends TestCase
         $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'new_status' => Dispensation::STATUS_APPROVED]);
 
         $this->flushSession();
+        $download = $this->actingAs($guruPiket)->get(route('dispensations.download', $d));
+        $download->assertDownload();
+        $this->assertStringStartsWith('%PDF', $download->getContent());
+
+        $this->flushSession();
         $this->actingAs($guruPiket)
             ->get(route('dispensations.print', $d))
             ->assertOk()
@@ -148,6 +153,13 @@ class DispensationFlowTest extends TestCase
             ->assertSessionHasErrors('notes');
 
         $activityType = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
+        TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => $activityType->name,
+            'is_active' => true,
+        ]);
         $this->actingAs($siswa)->post('/siswa/student-dispensations', [
             'type_id' => $activityType->id, 'title' => 'Lomba', 'reason' => 'Ikut lomba', 'date_start' => now()->toDateString(),
         ]);
@@ -198,7 +210,6 @@ class DispensationFlowTest extends TestCase
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
         $student = Student::where('nis', '12001')->firstOrFail();
         $studentUser = $student->user;
-        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
 
         $this->actingAs($admin)->post('/admin/dispensation-types', [
             'name' => 'Kejuaraan Khusus',
@@ -207,6 +218,13 @@ class DispensationFlowTest extends TestCase
         ])->assertRedirect();
 
         $type = DispensationType::where('name', 'Kejuaraan Khusus')->firstOrFail();
+        $mentor = Teacher::where('user_id', User::where('email', 'guru2@sekolah.test')->value('id'))->firstOrFail();
+        TeacherAssignment::create([
+            'teacher_id' => $mentor->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => 'Pembimbing Lomba',
+            'is_active' => true,
+        ]);
         $this->assertDatabaseHas('dispensation_types', [
             'id' => $type->id,
             'category' => DispensationType::CATEGORY_ACTIVITY,
@@ -220,6 +238,7 @@ class DispensationFlowTest extends TestCase
             'reason' => 'Mengikuti kejuaraan sekolah.',
             'date_start' => now()->toDateString(),
             'student_ids' => [$student->id],
+            'responsible_teacher_id' => $mentor->id,
         ]);
 
         $dispensation = Dispensation::where('title', 'Dispensasi Lomba Khusus')->firstOrFail();
@@ -247,11 +266,11 @@ class DispensationFlowTest extends TestCase
             'dispensation_id' => $dispensation->id,
         ]);
         $this->assertDatabaseHas('notifications', [
-            'user_id' => $guru->id,
+            'user_id' => $mentor->user_id,
             'dispensation_id' => $dispensation->id,
         ]);
 
-        $this->actingAs($guru)->get('/guru/dispensations')->assertOk()->assertSee('Dispensasi Lomba Khusus');
+        $this->actingAs($mentor->user)->get('/guru/dispensations')->assertOk()->assertSee('Dispensasi Lomba Khusus');
         $this->actingAs($studentUser)->get('/siswa/dispensations')->assertOk()->assertSee('Dispensasi Lomba Khusus');
         $this->actingAs($studentUser)->get('/siswa/dashboard')->assertOk()->assertSee('Dispensasi Lomba Khusus');
     }

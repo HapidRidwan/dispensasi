@@ -32,7 +32,7 @@
                     <div class="mt-1 text-xs text-muted">{{ $n->created_at->diffForHumans() }}</div>
                 </a>
             @empty
-                <div class="px-4 py-6 text-sm text-muted text-center">Belum ada notifikasi.</div>
+                <div class="notification-empty-state px-4 py-6 text-sm text-muted text-center">Belum ada notifikasi.</div>
             @endforelse
         </div>
         <a href="{{ route($notifRoute) }}" class="block border-t border-line px-4 py-3 text-center text-sm font-medium text-primary transition hover:bg-blue-50">Lihat semua</a>

@@ -7,6 +7,7 @@ use App\Models\DispensationType;
 use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -136,6 +137,10 @@ class SchoolSignatoryControllerTest extends TestCase
             ->assertSee('data-logo-input')
             ->assertSee('Nomor')
             ->assertSee($document->document_number);
+
+        $download = $this->actingAs($admin)->get(route('admin.documents.download', $document));
+        $download->assertDownload();
+        $this->assertStringStartsWith('%PDF', $download->getContent());
     }
 
     public function test_activity_requires_at_least_one_teacher_responsible(): void
@@ -168,6 +173,13 @@ class SchoolSignatoryControllerTest extends TestCase
         $this->seed();
         $studentUser = User::where('email', 'siswa@sekolah.test')->firstOrFail();
         $type = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
+        TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => $type->name,
+            'is_active' => true,
+        ]);
         $signatory = SchoolSignatory::create([
             'position' => 'Sekretaris Organisasi',
             'name' => 'Ayu Putri',

@@ -1,4 +1,5 @@
 @php
+    $pdfMode = $pdfMode ?? false;
     $signatureDetails = $dispensation->signature_details ?? [];
     $responsibles = $dispensation->responsibles ?? collect();
     $recipients = $dispensation->recipients ?? collect();
@@ -74,9 +75,14 @@
             .toolbar { display: none; }
             .paper { margin: 0; max-width: none; min-height: 0; padding: 0; box-shadow: none; }
         }
+        @if($pdfMode)
+            body { background: #fff; }
+            .paper { margin: 0; max-width: none; min-height: 0; padding: 0; box-shadow: none; }
+        @endif
     </style>
 </head>
 <body>
+    @unless($pdfMode)
     <section class="toolbar" aria-label="Pengaturan cetak surat">
         <div class="toolbar-heading">
             <div>
@@ -85,6 +91,7 @@
             </div>
             <div class="toolbar-actions">
                 <a href="{{ $backUrl }}">Kembali</a>
+                <a href="{{ route('dispensations.download', $dispensation) }}">Unduh PDF</a>
                 <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
             </div>
         </div>
@@ -113,16 +120,17 @@
             </label>
         </div>
     </section>
+    @endunless
 
     <main class="paper">
         <header class="letterhead">
-            <img class="letterhead-logo" id="left-logo" src="{{ asset('images/icon/icon.png') }}" alt="Logo sekolah">
+            <img class="letterhead-logo" id="left-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
             <div>
                 <p class="letterhead-name" id="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
                 <p class="letterhead-school" id="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
                 <p class="letterhead-address" id="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
             </div>
-            <img class="letterhead-logo" id="right-logo" src="{{ asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
+            <img class="letterhead-logo" id="right-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
         </header>
         <div class="letterhead-rule"></div>
 
@@ -344,13 +352,13 @@
     @if($isTeacherDuty && $recipients->isNotEmpty())
         <main class="paper page-break">
             <header class="letterhead">
-                <img class="letterhead-logo" src="{{ asset('images/icon/icon.png') }}" alt="Logo sekolah">
+                <img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
                 <div>
                     <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
                     <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
                     <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
                 </div>
-                <img class="letterhead-logo" src="{{ asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
+                <img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
             </header>
             <div class="letterhead-rule"></div>
 

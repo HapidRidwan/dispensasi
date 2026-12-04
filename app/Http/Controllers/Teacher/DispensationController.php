@@ -57,6 +57,24 @@ class DispensationController extends Controller
         ]);
     }
 
+    public function assignments(Request $request): View
+    {
+        $teacherId = $request->user()->teacher?->id;
+
+        return view('guru.assignments.index', [
+            'assignments' => TeacherAssignment::query()
+                ->with('class')
+                ->where('teacher_id', $teacherId ?? 0)
+                ->where('is_active', true)
+                ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                ->orderBy('assignment_type')
+                ->orderBy('activity_name')
+                ->orderBy('day_of_week')
+                ->paginate(20),
+        ]);
+    }
+
     public function indexTeacherPermits(Request $request): View
     {
         $teacherId = $request->user()->teacher?->id;

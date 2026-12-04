@@ -8,6 +8,16 @@
     <span class="sidebar-label truncate">Dashboard</span>
 </a>
 
+{{-- Penugasan Guru --}}
+<a href="{{ route('guru.assignments.index') }}"
+   title="Penugasan Saya"
+   class="flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-[13px] font-medium transition {{ request()->routeIs('guru.assignments.*') ? 'border-primary bg-blue-50 text-primary' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink' }}">
+    <svg class="h-[18px] w-[18px] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M9 5h6m-8 4h10M7 13h10M7 17h6m-8 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+    </svg>
+    <span class="sidebar-label truncate">Penugasan Saya</span>
+</a>
+
 {{-- Surat Izin Siswa --}}
 <div class="sidebar-section-label px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Izin Siswa (Walas)</div>
 <a href="{{ route('guru.dispensations.index') }}"

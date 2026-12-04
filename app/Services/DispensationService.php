@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Dispensation;
 use App\Models\DispensationAttachment;
+use App\Models\DispensationType;
 use App\Models\SchoolSignatory;
 use App\Models\TeacherAssignment;
 use App\Models\User;
@@ -130,6 +131,25 @@ class DispensationService
 
             foreach ($studentIds->filter()->unique() as $studentId) {
                 $dispensation->recipients()->create(['student_id' => $studentId, 'status' => 'PENDING']);
+            }
+
+            $typeName = DispensationType::query()->whereKey($dispensation->type_id)->value('name');
+            $responsibleTeacherIds = filled($data['responsible_teacher_id'] ?? null)
+                ? collect([$data['responsible_teacher_id']])
+                : TeacherAssignment::query()
+                    ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
+                    ->where('is_active', true)
+                    ->whereRaw('LOWER(activity_name) = ?', [mb_strtolower((string) $typeName)])
+                    ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $dispensation->date_start))
+                    ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $dispensation->date_start))
+                    ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
+                    ->pluck('teacher_id');
+
+            foreach ($responsibleTeacherIds->unique() as $teacherId) {
+                $dispensation->responsibles()->create([
+                    'teacher_id' => $teacherId,
+                    'responsibility_type' => 'PEMBIMBING',
+                ]);
             }
 
             if ($file) {

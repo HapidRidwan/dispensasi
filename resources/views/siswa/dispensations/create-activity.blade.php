@@ -17,7 +17,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">Ajukan Dispensasi Kegiatan / Lomba / Acara</h2>
-                <p class="text-sm text-muted">Untuk pengayaan, acara, event, atau perlombaan. Pengajuan dikirim langsung ke Tata Usaha (bisa perorangan atau kelompok).</p>
+                <p class="text-sm text-muted">Untuk pengayaan, acara, event, atau perlombaan. Pengajuan diteruskan ke pembina/pembimbing terkait dan Tata Usaha (bisa perorangan atau kelompok).</p>
             </div>
             <a href="{{ route('siswa.dispensations.create') }}" class="text-sm font-medium text-primary hover:underline">Ajukan Surat Izin Pribadi →</a>
         </div>
@@ -63,6 +63,19 @@
                 </div>
 
                 <div class="space-y-6">
+                    <div class="bg-surface border border-line rounded-xl p-5 space-y-3">
+                        <h3 class="text-sm font-semibold text-ink">Pembina / Pembimbing Kegiatan</h3>
+                        <p class="text-xs text-muted">Kategori yang memiliki pembina terdaftar akan diarahkan otomatis. Untuk lomba atau kegiatan lain, pilih guru pembimbing terkait.</p>
+                        <select name="responsible_teacher_id" class="block w-full rounded-lg border-line text-sm">
+                            <option value="">Pilih otomatis berdasarkan kategori</option>
+                            @foreach($extracurricularAssignments as $assignment)
+                                <option value="{{ $assignment->teacher_id }}" @selected(old('responsible_teacher_id') == $assignment->teacher_id)>
+                                    {{ $assignment->activity_name }} — {{ $assignment->teacher->user->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('responsible_teacher_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
                     <x-signatory-picker :signatories="$schoolSignatories" />
 
                     <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
@@ -120,7 +133,7 @@
                 </div>
             </div>
 
-            <x-ui.button type="submit" class="w-full">Kirim Pengajuan Dispensasi ke Tata Usaha</x-ui.button>
+            <x-ui.button type="submit" class="w-full">Kirim Pengajuan Dispensasi</x-ui.button>
         </form>
     </div>
 </x-app-layout>

@@ -84,7 +84,7 @@
 
             <main class="app-page-enter flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 {{ in_array(auth()->user()->role, ['guru', 'guru_piket', 'siswa'], true) ? 'pb-28 lg:pb-8' : '' }}">
                 @include('layouts.partials.page-skeleton')
-                <div id="page-content">
+                <div id="page-content" data-realtime-refresh-root>
                     {{ $slot }}
                 </div>
             </main>
@@ -115,6 +115,14 @@
                 }
                 window._notifListenerRegistered = true;
 
+                const markPageContentDirty = (event) => {
+                    if (event.target instanceof Element && event.target.closest('#page-content')) {
+                        document.getElementById('page-content')?.setAttribute('data-realtime-dirty', 'true');
+                    }
+                };
+                document.addEventListener('input', markPageContentDirty);
+                document.addEventListener('change', markPageContentDirty);
+
                 const showRealtimeToast = (prefix, e) => {
                     const toast = document.getElementById('toast');
                     const toastMessage = document.getElementById('toast-message');
@@ -131,32 +139,63 @@
                 };
 
                 const refreshRealtimeContainers = async () => {
-                    const targets = document.querySelectorAll('[data-realtime-refresh]');
+                    const pageContent = document.getElementById('page-content');
+                    if (pageContent?.dataset.realtimeDirty === 'true') {
+                        return;
+                    }
+
+                    const markedTargets = Array.from(document.querySelectorAll('[data-realtime-refresh]'));
+                    const targets = markedTargets.length
+                        ? markedTargets
+                        : pageContent
+                            ? [pageContent]
+                            : [];
                     if (!targets.length) {
                         return;
                     }
 
                     try {
                         const response = await fetch(window.location.href, {
+                            cache: 'no-store',
                             headers: { 'X-Requested-With': 'XMLHttpRequest' },
                         });
                         if (!response.ok) {
+                            console.error('Gagal mengambil pembaruan real-time.', response.status);
                             return;
                         }
                         const html = await response.text();
                         const doc = new DOMParser().parseFromString(html, 'text/html');
+                        if (document.getElementById('page-content')?.dataset.realtimeDirty === 'true') {
+                            return;
+                        }
                         targets.forEach((el) => {
                             const key = el.getAttribute('data-realtime-refresh');
-                            const next = doc.querySelector(`[data-realtime-refresh="${key}"]`);
+                            const next = key
+                                ? Array.from(doc.querySelectorAll('[data-realtime-refresh]'))
+                                    .find((candidate) => candidate.getAttribute('data-realtime-refresh') === key)
+                                : doc.getElementById('page-content');
                             if (next) {
                                 el.innerHTML = next.innerHTML;
                             }
                         });
-                    } catch (_) {}
+                    } catch (error) {
+                        console.error('Gagal memperbarui data real-time.', error);
+                    }
+                };
+                let refreshTimer = null;
+                const scheduleRealtimeRefresh = () => {
+                    clearTimeout(refreshTimer);
+                    refreshTimer = setTimeout(refreshRealtimeContainers, 150);
                 };
 
                 window.Echo.private('user.{{ auth()->id() }}')
                     .listen('.notification.created', (e) => {
+                        window._receivedNotificationIds = window._receivedNotificationIds || new Set();
+                        if (window._receivedNotificationIds.has(e.id)) {
+                            return;
+                        }
+                        window._receivedNotificationIds.add(e.id);
+
                         const count = document.getElementById('notif-count');
                         if (count) {
                             const next = (parseInt(count.textContent || '0') + 1);
@@ -176,36 +215,44 @@
                         const list = document.getElementById('notif-list');
                         if (list) {
                             const item = document.createElement('a');
-                            item.href = '#';
+                            item.href = e.url || window.location.href;
                             item.className = 'block px-4 py-3 hover:bg-background border-b border-line text-sm';
-                            item.innerHTML = '<div class="font-medium text-ink">' + (e.title || '') + '</div>'
-                                + '<div class="text-xs text-muted mt-0.5">' + (e.message || '') + '</div>';
+                            item.dataset.notificationId = e.id;
+                            const title = document.createElement('div');
+                            title.className = 'font-medium text-ink';
+                            title.textContent = e.title || '';
+                            const message = document.createElement('div');
+                            message.className = 'text-xs text-muted mt-0.5';
+                            message.textContent = e.message || '';
+                            item.append(title, message);
+                            list.querySelector('.notification-empty-state')?.remove();
                             list.prepend(item);
                         }
 
                         showRealtimeToast('', e);
+                        scheduleRealtimeRefresh();
                     })
                     .listen('.dispensation.updated', () => {
-                        refreshRealtimeContainers();
+                        scheduleRealtimeRefresh();
+                    })
+                    .listen('.teacher-assignment.updated', () => {
+                        scheduleRealtimeRefresh();
                     });
 
                 @if(auth()->user()->role === 'admin')
                 window.Echo.private('admin')
-                    .listen('.notification.created', (e) => {
-                        showRealtimeToast('[Tata Usaha]', e);
-                    })
                     .listen('.dispensation.updated', () => {
-                        refreshRealtimeContainers();
+                        scheduleRealtimeRefresh();
+                    })
+                    .listen('.teacher-assignment.updated', () => {
+                        scheduleRealtimeRefresh();
                     });
                 @endif
 
                 @if(auth()->user()->role === 'guru_piket')
                 window.Echo.private('guru-piket')
-                    .listen('.notification.created', (e) => {
-                        showRealtimeToast('[Guru Piket]', e);
-                    })
                     .listen('.dispensation.updated', () => {
-                        refreshRealtimeContainers();
+                        scheduleRealtimeRefresh();
                     });
                 @endif
             };
@@ -432,6 +479,7 @@
                     }
 
                     content.innerHTML = nextContent.innerHTML;
+                    content.removeAttribute('data-realtime-dirty');
                     hideSkeleton();
 
                     if (pushHistory && finalUrl.href !== window.location.href) {

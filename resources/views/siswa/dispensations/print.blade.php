@@ -1,4 +1,5 @@
 @php
+    $pdfMode = $pdfMode ?? false;
     $student = $dispensation->recipients->first()?->student;
     $class = $student?->enrollments->first()?->class?->name ?? '-';
     $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
@@ -45,19 +46,28 @@
             .school-header strong { font-size: 10pt; }
             .signature-row { gap: 8mm; }
         }
+        @if($pdfMode)
+            body { background: white; }
+            .paper { margin: 0; box-shadow: none; }
+        @endif
     </style>
 </head>
 <body>
-    <div class="toolbar"><button type="button" onclick="window.print()">Cetak Kartu Izin</button></div>
+    @unless($pdfMode)
+        <div class="toolbar">
+            <a href="{{ route('dispensations.download', $dispensation) }}" class="inline-block rounded bg-green-700 px-4 py-2 text-sm text-white">Unduh PDF</a>
+            <button type="button" onclick="window.print()">Cetak Kartu Izin</button>
+        </div>
+    @endunless
     <main class="paper">
         <header class="school-header">
-            <img src="{{ asset('images/icon/icon.png') }}" alt="Logo sekolah">
+            <img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
             <div>
                 <p>YAYASAN PENDIDIKAN SUMEDANG</p>
                 <strong>SEKOLAH MENENGAH KEJURUAN</strong>
                 <p class="school-name">SMK INFORMATIKA SUMEDANG</p>
             </div>
-            <img src="{{ asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
+            <img src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
         </header>
         <div class="address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</div>
 

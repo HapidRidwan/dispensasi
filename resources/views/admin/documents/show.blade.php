@@ -7,6 +7,7 @@
             </div>
             <div class="flex items-center gap-3">
                 <a href="{{ route('admin.documents.print', $document) }}" class="text-sm text-primary hover:underline">Cetak</a>
+                <a href="{{ route('admin.documents.download', $document) }}" class="text-sm text-green-700 hover:underline">Unduh PDF</a>
                 <x-ui.badge :status="$document->document_status">{{ $document->document_status }}</x-ui.badge>
             </div>
         </div>

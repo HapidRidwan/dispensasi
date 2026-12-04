@@ -13,12 +13,15 @@ class TeacherAssignment extends Model
 
     public const TYPE_DUTY = 'DUTY';
 
+    public const TYPE_EXTRACURRICULAR = 'EXTRACURRICULAR';
+
     public const TYPE_OTHER = 'OTHER';
 
     protected $fillable = [
         'teacher_id',
         'class_id',
         'assignment_type',
+        'activity_name',
         'day_of_week',
         'start_time',
         'end_time',

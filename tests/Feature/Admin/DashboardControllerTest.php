@@ -77,11 +77,17 @@ class DashboardControllerTest extends TestCase
         try {
             file_put_contents($exportPath, $response->streamedContent());
             $workbook = IOFactory::load($exportPath);
+            $summary = $workbook->getSheetByName('Ringkasan Analitik');
+            $details = $workbook->getSheetByName('Rincian Dispensasi');
 
-            $this->assertSame('2026-10-18', $workbook->getActiveSheet()->getCell('A2')->getValue());
-            $this->assertSame('Surat Izin Siswa', $workbook->getActiveSheet()->getCell('C2')->getValue());
-            $this->assertSame('Laporan Cetak', $workbook->getActiveSheet()->getCell('D2')->getValue());
-            $this->assertSame('Andi', $workbook->getActiveSheet()->getCell('F2')->getValue());
+            $this->assertNotFalse($summary);
+            $this->assertNotFalse($details);
+            $this->assertSame('Analitik Dashboard Tata Usaha', $summary->getCell('A1')->getValue());
+            $this->assertSame(1, $summary->getCell('B9')->getValue());
+            $this->assertSame('2026-10-18', $details->getCell('A2')->getValue());
+            $this->assertSame('Surat Izin Siswa', $details->getCell('C2')->getValue());
+            $this->assertSame('Laporan Cetak', $details->getCell('D2')->getValue());
+            $this->assertSame('Andi', $details->getCell('F2')->getValue());
         } finally {
             unlink($exportPath);
         }

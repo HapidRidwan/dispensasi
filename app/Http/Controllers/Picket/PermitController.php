@@ -134,7 +134,7 @@ class PermitController extends Controller
         $search = $request->string('q')->trim()->toString();
 
         return view('shared.notifications', [
-            'notifications' => Notification::where('user_id', $request->user()->id)
+            'notifications' => Notification::with('dispensation')->where('user_id', $request->user()->id)
                 ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
                     $query->where('title', 'like', '%'.$search.'%')
                         ->orWhere('message', 'like', '%'.$search.'%')

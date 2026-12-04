@@ -46,6 +46,19 @@
                 </div>
                 <x-ui.input label="Alamat Kegiatan" name="address" :value="old('address')" :error="$errors->first('address')" />
                 <x-ui.input label="Keperluan / Alasan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <div class="space-y-3">
+                    <h3 class="text-sm font-semibold text-ink">Pembina / Pembimbing Kegiatan</h3>
+                    <p class="text-xs text-muted">Kategori yang memiliki pembina terdaftar akan diarahkan otomatis. Untuk lomba atau kegiatan lain, pilih guru pembimbing terkait.</p>
+                    <select name="responsible_teacher_id" class="block w-full rounded-lg border-line text-sm">
+                        <option value="">Pilih otomatis berdasarkan kategori</option>
+                        @foreach($extracurricularAssignments as $assignment)
+                            <option value="{{ $assignment->teacher_id }}" @selected(old('responsible_teacher_id') == $assignment->teacher_id)>
+                                {{ $assignment->activity_name }} — {{ $assignment->teacher->user->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('responsible_teacher_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
             </div>
 
             <div class="space-y-6">
