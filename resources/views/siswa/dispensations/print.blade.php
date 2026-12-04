@@ -59,7 +59,8 @@
         }
         @if($pdfMode)
             body { background: white; }
-            .paper { margin: 0; box-shadow: none; }
+            /* DomPDF uses content-box sizing, so these plus padding total A5. */
+            .paper { width: 126mm; min-height: 190mm; margin: 0; box-shadow: none; }
         @endif
     </style>
 </head>
