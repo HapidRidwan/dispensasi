@@ -101,10 +101,10 @@
             <div class="space-y-6">
                 <div class="bg-surface border border-line rounded-xl p-5">
                     <h3 class="text-sm font-semibold text-ink mb-4">Riwayat</h3>
-                    <ol class="relative border-l border-line ml-2 space-y-4">
+                    <ol class="relative border-l border-line ml-2 pl-4 space-y-4">
                         @forelse($dispensation->approvals as $approval)
-                            <li class="ml-4">
-                                <span class="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full {{ $approval->status === 'APPROVED' ? 'bg-green-500' : 'bg-red-500' }}"></span>
+                            <li class="relative">
+                                <span class="absolute -left-[21px] mt-1.5 h-2.5 w-2.5 rounded-full {{ $approval->status === 'APPROVED' ? 'bg-green-500' : 'bg-red-500' }}"></span>
                                 <div class="text-sm font-medium text-ink">{{ $approval->stage }} — {{ $approval->status }}</div>
                                 <div class="text-xs text-muted">{{ $approval->reviewer->name }} · {{ $approval->reviewed_at?->format('d M Y H:i') }}</div>
                                 @if($approval->notes)<div class="text-xs text-muted mt-1">{{ $approval->notes }}</div>@endif

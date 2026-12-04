@@ -14,8 +14,12 @@
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; background: #e8ebed; color: #24282b; font-family: Arial, Helvetica, sans-serif; }
-        .toolbar { display: flex; justify-content: center; padding: 16px; }
-        .toolbar button { border: 0; border-radius: 4px; background: #174a64; color: white; cursor: pointer; font-size: 14px; padding: 10px 18px; }
+        .toolbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 16px; }
+        .toolbar a, .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border: 0; border-radius: 6px; color: white; cursor: pointer; font: 14px Arial, Helvetica, sans-serif; padding: 10px 18px; text-decoration: none; white-space: nowrap; }
+        .toolbar a { background: #15803d; }
+        .toolbar a:hover { background: #166534; }
+        .toolbar button { background: #174a64; }
+        .toolbar button:hover { background: #123a50; }
         .paper { width: 148mm; min-height: 210mm; margin: 0 auto 20px; padding: 10mm 11mm; background: white; box-shadow: 0 3px 18px #17212b24; }
         .school-header { display: grid; grid-template-columns: 22mm 1fr 22mm; align-items: center; gap: 4mm; border-bottom: 2px solid #4b5357; padding-bottom: 3mm; text-align: center; }
         .school-header img { width: 20mm; height: 20mm; object-fit: contain; }
