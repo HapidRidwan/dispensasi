@@ -22,6 +22,7 @@
         .toolbar button { background: #174a64; }
         .toolbar button:hover { background: #123a50; }
         .paper { width: 148mm; min-height: 210mm; margin: 0 auto 20px; padding: 10mm 11mm; background: white; box-shadow: 0 3px 18px #17212b24; }
+        .paper-content { width: 100%; }
         .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; text-align: center; }
         .school-header td { padding-bottom: 3mm; vertical-align: middle; }
         .school-header .logo-cell { width: 22mm; }
@@ -59,8 +60,8 @@
         }
         @if($pdfMode)
             body { background: white; }
-            /* DomPDF uses content-box sizing, so these plus padding total A5. */
-            .paper { width: 126mm; min-height: 190mm; margin: 0; box-shadow: none; }
+            .paper { width: 148mm; min-height: 210mm; margin: 0; padding: 0; box-shadow: none; }
+            .paper-content { width: 126mm; margin: 0 auto; padding: 10mm 0; }
         @endif
     </style>
 </head>
@@ -72,57 +73,59 @@
         </div>
     @endunless
     <main class="paper">
-        <header>
-            <table class="school-header">
+        <div class="paper-content">
+            <header>
+                <table class="school-header">
+                    <tbody>
+                        <tr>
+                            <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                            <td>
+                                <p>YAYASAN PENDIDIKAN SUMEDANG</p>
+                                <strong>SEKOLAH MENENGAH KEJURUAN</strong>
+                                <p class="school-name">SMK INFORMATIKA SUMEDANG</p>
+                            </td>
+                            <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </header>
+            <div class="address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</div>
+
+            <h1>KETERANGAN IZIN</h1>
+            <p class="subtitle"><span class="{{ $dispensation->permit_direction === 'KELUAR' ? 'selected' : 'not-selected' }}">KELUAR</span> / <span class="{{ $dispensation->permit_direction === 'MASUK' ? 'selected' : 'not-selected' }}">MASUK</span> KELAS</p>
+
+            <p class="intro">Memberikan izin kepada:</p>
+            <table class="fields">
+                <tbody>
+                    <tr><td class="label">Nama</td><td class="separator">:</td><td class="value">{{ $student?->user?->name ?? '-' }}</td></tr>
+                    <tr><td class="label">Kelas</td><td class="separator">:</td><td class="value">{{ $class }}</td></tr>
+                    <tr><td class="label">Hari, tanggal</td><td class="separator">:</td><td class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</td></tr>
+                    <tr><td class="label">Jam</td><td class="separator">:</td><td class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
+                    <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
+                </tbody>
+            </table>
+
+            <p class="closing">Demikian keterangan ini untuk digunakan sebagaimana mestinya.</p>
+            <table class="signature-row">
                 <tbody>
                     <tr>
-                        <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
                         <td>
-                            <p>YAYASAN PENDIDIKAN SUMEDANG</p>
-                            <strong>SEKOLAH MENENGAH KEJURUAN</strong>
-                            <p class="school-name">SMK INFORMATIKA SUMEDANG</p>
+                            <div class="signature">
+                                <div>Security,</div>
+                                <div class="signature-name">{{ $securityName }}</div>
+                            </div>
                         </td>
-                        <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                        <td>
+                            <div class="signature">
+                                <div>Sumedang, {{ $dispensation->date_start->locale('id')->translatedFormat('d F Y') }}</div>
+                                <div>Guru Piket,</div>
+                                <div class="signature-name">{{ $picketTeacher ?? '( ................................ )' }}</div>
+                            </div>
+                        </td>
                     </tr>
                 </tbody>
             </table>
-        </header>
-        <div class="address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</div>
-
-        <h1>KETERANGAN IZIN</h1>
-        <p class="subtitle"><span class="{{ $dispensation->permit_direction === 'KELUAR' ? 'selected' : 'not-selected' }}">KELUAR</span> / <span class="{{ $dispensation->permit_direction === 'MASUK' ? 'selected' : 'not-selected' }}">MASUK</span> KELAS</p>
-
-        <p class="intro">Memberikan izin kepada:</p>
-        <table class="fields">
-            <tbody>
-                <tr><td class="label">Nama</td><td class="separator">:</td><td class="value">{{ $student?->user?->name ?? '-' }}</td></tr>
-                <tr><td class="label">Kelas</td><td class="separator">:</td><td class="value">{{ $class }}</td></tr>
-                <tr><td class="label">Hari, tanggal</td><td class="separator">:</td><td class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</td></tr>
-                <tr><td class="label">Jam</td><td class="separator">:</td><td class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
-                <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
-            </tbody>
-        </table>
-
-        <p class="closing">Demikian keterangan ini untuk digunakan sebagaimana mestinya.</p>
-        <table class="signature-row">
-            <tbody>
-                <tr>
-                    <td>
-                        <div class="signature">
-                            <div>Security,</div>
-                            <div class="signature-name">{{ $securityName }}</div>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="signature">
-                            <div>Sumedang, {{ $dispensation->date_start->locale('id')->translatedFormat('d F Y') }}</div>
-                            <div>Guru Piket,</div>
-                            <div class="signature-name">{{ $picketTeacher ?? '( ................................ )' }}</div>
-                        </div>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        </div>
     </main>
 </body>
 </html>
