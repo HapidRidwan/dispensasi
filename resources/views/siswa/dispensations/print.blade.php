@@ -21,9 +21,9 @@
         .toolbar button { background: #174a64; }
         .toolbar button:hover { background: #123a50; }
         .paper { width: 148mm; min-height: 210mm; margin: 0 auto 20px; padding: 10mm 11mm; background: white; box-shadow: 0 3px 18px #17212b24; }
-        .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; text-align: center; }
+        .school-header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #4b5357; table-layout: fixed; text-align: center; }
         .school-header td { padding-bottom: 3mm; vertical-align: middle; }
-        .school-header .logo-cell { width: 22mm; }
+        .school-header .logo-column { width: 22mm; }
         .school-header img { display: block; width: 20mm; height: 20mm; margin: 0 auto; object-fit: contain; }
         .school-header p { margin: 0; font-size: 9pt; line-height: 1.35; }
         .school-header strong { display: block; margin: 1mm 0; font-size: 12pt; }
@@ -36,8 +36,8 @@
         .intro, .closing { font-size: 9.5pt; line-height: 1.5; }
         .fields { width: 100%; margin: 3mm 0 12mm; border-collapse: separate; border-spacing: 0 3mm; table-layout: fixed; font-size: 10pt; }
         .fields td { padding: 0; vertical-align: top; }
-        .fields .label { width: 30mm; }
-        .fields .separator { width: 4mm; }
+        .fields .label-column { width: 30mm; }
+        .fields .separator-column { width: 4mm; }
         .value { min-height: 6mm; border-bottom: 1px dotted #73797c; font-weight: 600; overflow-wrap: anywhere; word-wrap: break-word; }
         .signature-row { width: 100%; margin-top: 9mm; border-collapse: collapse; table-layout: fixed; text-align: center; font-size: 9pt; }
         .signature-row td { width: 50%; padding: 0 9mm; vertical-align: top; }
@@ -51,7 +51,7 @@
         }
         @media screen and (max-width: 600px) {
             .paper { width: min(100%, 148mm); min-height: 0; padding: 7mm; }
-            .school-header .logo-cell { width: 15mm; }
+            .school-header .logo-column { width: 15mm; }
             .school-header img { width: 14mm; height: 14mm; }
             .school-header strong { font-size: 10pt; }
             .signature-row td { padding: 0 4mm; }
@@ -72,6 +72,11 @@
     <main class="paper">
         <header>
             <table class="school-header">
+                <colgroup>
+                    <col class="logo-column">
+                    <col>
+                    <col class="logo-column">
+                </colgroup>
                 <tbody>
                     <tr>
                         <td class="logo-cell"><img src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
@@ -92,6 +97,11 @@
 
         <p class="intro">Memberikan izin kepada:</p>
         <table class="fields">
+            <colgroup>
+                <col class="label-column">
+                <col class="separator-column">
+                <col>
+            </colgroup>
             <tbody>
                 <tr><td class="label">Nama</td><td class="separator">:</td><td class="value">{{ $student?->user?->name ?? '-' }}</td></tr>
                 <tr><td class="label">Kelas</td><td class="separator">:</td><td class="value">{{ $class }}</td></tr>

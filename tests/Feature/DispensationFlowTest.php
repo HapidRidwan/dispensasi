@@ -125,7 +125,10 @@ class DispensationFlowTest extends TestCase
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
             ->assertSee('<table class="school-header">', false)
+            ->assertSee('<col class="logo-column">', false)
             ->assertSee('<table class="fields">', false)
+            ->assertSee('<col class="label-column">', false)
+            ->assertSee('<col class="separator-column">', false)
             ->assertSee('<table class="signature-row">', false)
             ->assertSee($guru->name)
             ->assertSee('KELUAR');
