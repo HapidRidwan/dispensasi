@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreActivityDispensationRequest;
+use App\Http\Requests\StoreStudentActivityDispensationRequest;
 use App\Http\Requests\StoreStudentDispensationRequest;
 use App\Http\Requests\StoreTeacherPermitRequest;
 use App\Http\Requests\VerifyDispensationRequest;
 use App\Models\Dispensation;
+use App\Models\DispensationType;
 use App\Models\SchoolSignatory;
+use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\ApprovalService;
 use App\Services\DispensationService;
@@ -30,8 +34,12 @@ class DispensationController extends Controller
 
         return view('guru.dispensations.index', [
             'dispensations' => Dispensation::query()
-                ->with(['applicant', 'type', 'recipients.student.user'])
-                ->whereIn('letter_kind', [Dispensation::KIND_STUDENT_PERMIT, Dispensation::KIND_STUDENT_DISPENSATION])
+                ->with(['applicant', 'type', 'recipients.student.user', 'recipients.student.enrollments.class', 'responsibles.teacher.user', 'document'])
+                ->whereIn('letter_kind', [
+                    Dispensation::KIND_STUDENT_PERMIT,
+                    Dispensation::KIND_STUDENT_DISPENSATION,
+                    Dispensation::KIND_TEACHER_DUTY,
+                ])
                 ->where(function ($query) use ($request, $teacher, $homeroomClassIds): void {
                     $query->where('applicant_user_id', $request->user()->id);
 
@@ -48,7 +56,8 @@ class DispensationController extends Controller
                     $query->where(function ($query) use ($search): void {
                         $query->where('title', 'like', '%'.$search.'%')
                             ->orWhere('status', 'like', '%'.$search.'%')
-                            ->orWhereHas('type', fn ($type) => $type->where('name', 'like', '%'.$search.'%'));
+                            ->orWhereHas('type', fn ($type) => $type->where('name', 'like', '%'.$search.'%'))
+                            ->orWhereHas('recipients.student.user', fn ($user) => $user->where('name', 'like', '%'.$search.'%'));
                     });
                 })
                 ->latest()
@@ -162,12 +171,43 @@ class DispensationController extends Controller
         ]);
     }
 
+    public function createStudentDispensation(): View
+    {
+        return view('guru.dispensations.create-activity', [
+            'types' => DispensationType::query()
+                ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
+            'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
+            'extracurricularAssignments' => TeacherAssignment::activeExtracurricularAssignments(),
+            'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
+            'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function storeStudentDispensation(StoreStudentActivityDispensationRequest $request, DispensationService $service): RedirectResponse
+    {
+        $dispensation = $service->createStudentDispensation(
+            $request->user(),
+            $request->validated(),
+            $request->file('file'),
+        );
+
+        $statusMessage = $dispensation->status === Dispensation::STATUS_ADMIN_REVIEW
+            ? 'Dispensasi kegiatan berhasil diajukan langsung ke Tata Usaha.'
+            : 'Dispensasi kegiatan dikirim ke Pembina Ekstrakurikuler / Guru Pembimbing untuk diverifikasi.';
+
+        return redirect()->route('guru.dispensations.show', $dispensation)
+            ->with('status', $statusMessage);
+    }
+
     public function show(Dispensation $dispensation): View
     {
         $this->authorize('view', $dispensation);
 
         return view('guru.dispensations.show', [
-            'dispensation' => $dispensation->load(['applicant', 'type', 'picketAssignment.teacher.user', 'recipients.student.user', 'responsibles.teacher.user', 'attachments', 'approvals.reviewer', 'document', 'logs.user']),
+            'dispensation' => $dispensation->load(['applicant', 'type', 'picketAssignment.teacher.user', 'recipients.student.user', 'recipients.student.enrollments.class', 'responsibles.teacher.user', 'attachments', 'approvals.reviewer', 'document', 'logs.user']),
         ]);
     }
 
@@ -200,6 +240,10 @@ class DispensationController extends Controller
 
         $approvals->teacherVerify($dispensation, $request->user(), (bool) $request->approved, $request->notes);
 
-        return back()->with('status', $request->boolean('approved') ? 'Surat izin dikonfirmasi dan diteruskan ke Guru Piket.' : 'Surat izin ditolak.');
+        $message = $dispensation->isStudentDispensation()
+            ? ($request->boolean('approved') ? 'Dispensasi kegiatan diverifikasi dan diteruskan ke Tata Usaha.' : 'Dispensasi kegiatan ditolak.')
+            : ($request->boolean('approved') ? 'Surat izin dikonfirmasi dan diteruskan ke Guru Piket.' : 'Surat izin ditolak.');
+
+        return back()->with('status', $message);
     }
 }

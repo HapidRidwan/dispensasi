@@ -99,12 +99,45 @@ class DispensationService
 
     /**
      * Surat dispensasi siswa (kegiatan, acara, event, pengayaan, perlombaan):
-     * - Siswa (perorangan atau kelompok) -> langsung ke Tata Usaha (ADMIN_REVIEW), tanpa Wali Kelas & tanpa Guru Piket.
+     * - Siswa atau Wali Kelas -> Pembina Ekstrakurikuler / Guru Pembimbing terkait (SUBMITTED) -> Tata Usaha (ADMIN_REVIEW) -> Disetujui (APPROVED).
+     * - Guru Pembimbing / Pembina membuat sendiri -> langsung ke Tata Usaha (ADMIN_REVIEW) -> Disetujui (APPROVED).
      * - Tata Usaha -> langsung disetujui (APPROVED).
+     * - Wali Kelas siswa terkait menerima notifikasi dan salinan data dispensasi tanpa memblokir alur.
      */
     public function createStudentDispensation(User $applicant, array $data, ?UploadedFile $file = null): Dispensation
     {
         return DB::transaction(function () use ($applicant, $data, $file) {
+            $typeName = DispensationType::query()->whereKey($data['type_id'])->value('name');
+            $candidateNames = collect([$typeName, $data['other_type'] ?? null])
+                ->filter()
+                ->map(fn (string $name): string => mb_strtolower(trim($name)))
+                ->unique()
+                ->values();
+
+            $responsibleTeacherIds = filled($data['responsible_teacher_id'] ?? null)
+                ? collect([(int) $data['responsible_teacher_id']])
+                : TeacherAssignment::query()
+                    ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
+                    ->where('is_active', true)
+                    ->where(function ($query) use ($candidateNames): void {
+                        foreach ($candidateNames as $name) {
+                            $query->orWhereRaw('LOWER(activity_name) = ?', [$name]);
+                        }
+                    })
+                    ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $data['date_start']))
+                    ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $data['date_start']))
+                    ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
+                    ->pluck('teacher_id')
+                    ->map(fn ($id): int => (int) $id);
+
+            $isCreatorAssignedMentor = $applicant->isGuru()
+                && $applicant->teacher
+                && $responsibleTeacherIds->contains($applicant->teacher->id);
+
+            $initialStatus = ($applicant->isAdmin() || $isCreatorAssignedMentor)
+                ? Dispensation::STATUS_ADMIN_REVIEW
+                : Dispensation::STATUS_SUBMITTED;
+
             $dispensation = Dispensation::create([
                 'applicant_user_id' => $applicant->id,
                 'type_id' => $data['type_id'],
@@ -119,7 +152,7 @@ class DispensationService
                 'location' => $data['location'] ?? null,
                 'destination' => $data['destination'] ?? null,
                 'address' => $data['address'] ?? null,
-                'status' => Dispensation::STATUS_ADMIN_REVIEW,
+                'status' => $initialStatus,
                 'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
             ]);
 
@@ -132,18 +165,6 @@ class DispensationService
             foreach ($studentIds->filter()->unique() as $studentId) {
                 $dispensation->recipients()->create(['student_id' => $studentId, 'status' => 'PENDING']);
             }
-
-            $typeName = DispensationType::query()->whereKey($dispensation->type_id)->value('name');
-            $responsibleTeacherIds = filled($data['responsible_teacher_id'] ?? null)
-                ? collect([$data['responsible_teacher_id']])
-                : TeacherAssignment::query()
-                    ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
-                    ->where('is_active', true)
-                    ->whereRaw('LOWER(activity_name) = ?', [mb_strtolower((string) $typeName)])
-                    ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $dispensation->date_start))
-                    ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $dispensation->date_start))
-                    ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
-                    ->pluck('teacher_id');
 
             foreach ($responsibleTeacherIds->unique() as $teacherId) {
                 $dispensation->responsibles()->create([
@@ -160,8 +181,25 @@ class DispensationService
 
             if ($applicant->isAdmin()) {
                 $this->approvals->adminReview($dispensation, $applicant, true, 'Dispensasi siswa dibuat dan disetujui Tata Usaha.');
+            } elseif ($isCreatorAssignedMentor) {
+                $dispensation->approvals()->create([
+                    'reviewer_id' => $applicant->id,
+                    'stage' => 'PEMBINA',
+                    'status' => 'APPROVED',
+                    'notes' => 'Dibuat langsung oleh Pembina Ekstrakurikuler / Guru Pembimbing.',
+                    'reviewed_at' => now(),
+                ]);
+                $this->approvals->log(
+                    $dispensation,
+                    $applicant,
+                    'PEMBINA_VERIFY',
+                    Dispensation::STATUS_SUBMITTED,
+                    Dispensation::STATUS_ADMIN_REVIEW,
+                    'Otomatis terverifikasi karena dibuat oleh Pembina / Guru Pembimbing.',
+                );
+                $this->notifications->notifyStudentDispensationReadyForAdmin($dispensation->fresh());
             } else {
-                $this->notifications->notifyStudentDispensationSubmitted($dispensation);
+                $this->notifications->notifyStudentDispensationSubmitted($dispensation->fresh());
             }
 
             return $dispensation->fresh();

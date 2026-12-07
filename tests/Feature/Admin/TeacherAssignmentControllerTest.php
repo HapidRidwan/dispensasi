@@ -137,7 +137,7 @@ class TeacherAssignmentControllerTest extends TestCase
     public function test_teacher_can_view_their_extracurricular_assignment(): void
     {
         $this->seed();
-        $teacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
+        $teacherUser = User::where('email', 'guru@sekolah.test')->firstOrFail();
         $teacher = Teacher::where('user_id', $teacherUser->id)->firstOrFail();
         TeacherAssignment::create([
             'teacher_id' => $teacher->id,
@@ -150,7 +150,14 @@ class TeacherAssignmentControllerTest extends TestCase
             ->get('/guru/assignments')
             ->assertOk()
             ->assertSee('Pembina Ekstrakurikuler')
-            ->assertSee('OSIS');
+            ->assertSee('OSIS')
+            ->assertSee('Wali Kelas');
+
+        $this->actingAs($teacherUser)
+            ->get('/guru/dashboard')
+            ->assertOk()
+            ->assertSee('Penugasan Aktif Anda')
+            ->assertSee('Pembina Ekstrakurikuler: OSIS');
     }
 
     public function test_migration_backfills_missing_homeroom_dates_from_the_school_year(): void

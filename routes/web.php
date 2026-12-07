@@ -157,36 +157,56 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
                 }
             });
 
-        return view('guru.dashboard.index', [
-            'needVerification' => Dispensation::where('letter_kind', Dispensation::KIND_STUDENT_PERMIT)
-                ->where('status', 'SUBMITTED')
-                ->whereHas('recipients.student.enrollments', fn ($query) => $query
+        $pendingPermitCount = Dispensation::where('letter_kind', Dispensation::KIND_STUDENT_PERMIT)
+            ->where('status', Dispensation::STATUS_SUBMITTED)
+            ->whereHas('recipients.student.enrollments', fn ($query) => $query
+                ->where('is_active', true)
+                ->whereIn('class_id', $teacher?->assignments()
+                    ->where('assignment_type', TeacherAssignment::TYPE_HOMEROOM)
                     ->where('is_active', true)
-                    ->whereIn('class_id', $teacher?->assignments()
-                        ->where('assignment_type', TeacherAssignment::TYPE_HOMEROOM)
-                        ->where('is_active', true)
-                        ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
-                        ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
-                        ->pluck('class_id') ?? []))
-                ->count(),
+                    ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                    ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                    ->pluck('class_id') ?? []))
+            ->count();
+
+        $pendingPembinaCount = $teacher
+            ? Dispensation::where('letter_kind', Dispensation::KIND_STUDENT_DISPENSATION)
+                ->where('status', Dispensation::STATUS_SUBMITTED)
+                ->whereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher->id))
+                ->count()
+            : 0;
+
+        $activeAssignments = $teacher
+            ? $teacher->activeAssignments()->with('class')->orderBy('assignment_type')->orderBy('activity_name')->orderBy('day_of_week')->get()
+            : collect();
+
+        return view('guru.dashboard.index', [
+            'needVerification' => $pendingPermitCount + $pendingPembinaCount,
             'mine' => Dispensation::where('applicant_user_id', $user->id)->count(),
-            'activities' => Dispensation::where('letter_kind', Dispensation::KIND_TEACHER_DUTY)
-                ->where(function ($query) use ($user, $teacher): void {
-                    $query->where('applicant_user_id', $user->id)
-                        ->orWhereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher?->id));
+            'activities' => Dispensation::whereIn('letter_kind', [Dispensation::KIND_TEACHER_DUTY, Dispensation::KIND_STUDENT_DISPENSATION])
+                ->where(function ($query) use ($user, $teacher, $homeroomClassIds): void {
+                    $query->where('applicant_user_id', $user->id);
+
+                    if ($teacher) {
+                        $query->orWhereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher->id))
+                            ->orWhereHas('recipients.student.enrollments', fn ($enrollments) => $enrollments
+                                ->where('is_active', true)
+                                ->whereIn('class_id', $homeroomClassIds));
+                    }
                 })
-                ->whereIn('status', ['ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
+                ->whereIn('status', ['SUBMITTED', 'ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
                 ->count(),
             'today' => Dispensation::whereDate('date_start', today())
                 ->whereIn('status', ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'])
                 ->count(),
+            'activeAssignments' => $activeAssignments,
             'responsible' => Dispensation::with('recipients')
-                ->where('letter_kind', Dispensation::KIND_TEACHER_DUTY)
+                ->whereIn('letter_kind', [Dispensation::KIND_TEACHER_DUTY, Dispensation::KIND_STUDENT_DISPENSATION])
                 ->where(function ($query) use ($user, $teacher): void {
                     $query->where('applicant_user_id', $user->id)
                         ->orWhereHas('responsibles', fn ($q) => $q->where('teacher_id', $teacher?->id));
                 })
-                ->whereIn('status', ['ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
+                ->whereIn('status', ['SUBMITTED', 'ADMIN_REVIEW', 'APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED'])
                 ->latest()
                 ->limit(5)
                 ->get(),
@@ -198,6 +218,8 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
     Route::get('/dispensations/create', fn () => view('guru.dispensations.create', [
         'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
     ]))->name('dispensations.create');
+    Route::get('/student-dispensations/create', [TeacherDispensationController::class, 'createStudentDispensation'])->name('student-dispensations.create');
+    Route::post('/student-dispensations', [TeacherDispensationController::class, 'storeStudentDispensation'])->name('student-dispensations.store');
     Route::get('/dispensations/{dispensation}', [TeacherDispensationController::class, 'show'])->name('dispensations.show');
     Route::post('/dispensations', [TeacherDispensationController::class, 'store'])->name('dispensations.store');
     Route::post('/dispensations/{dispensation}/verify', [TeacherDispensationController::class, 'verify'])->name('dispensations.verify');

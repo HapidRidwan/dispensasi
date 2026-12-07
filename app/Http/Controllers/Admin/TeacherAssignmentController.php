@@ -21,11 +21,15 @@ class TeacherAssignmentController extends Controller
             ->with(['teacher.user', 'class'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q')->trim()->toString();
-                $query->where('assignment_type', 'like', '%'.$search.'%')
-                    ->orWhereHas('teacher.user', fn ($user) => $user->where('name', 'like', '%'.$search.'%'))
-                    ->orWhereHas('class', fn ($class) => $class
-                        ->where('name', 'like', '%'.$search.'%')
-                        ->orWhere('academic_year', 'like', '%'.$search.'%'));
+                $query->where(function ($query) use ($search): void {
+                    $query->where('assignment_type', 'like', '%'.$search.'%')
+                        ->orWhere('activity_name', 'like', '%'.$search.'%')
+                        ->orWhere('security_name', 'like', '%'.$search.'%')
+                        ->orWhereHas('teacher.user', fn ($user) => $user->where('name', 'like', '%'.$search.'%'))
+                        ->orWhereHas('class', fn ($class) => $class
+                            ->where('name', 'like', '%'.$search.'%')
+                            ->orWhere('academic_year', 'like', '%'.$search.'%'));
+                });
             })
             ->latest()
             ->paginate(20)

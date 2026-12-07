@@ -99,8 +99,8 @@
         </nav>
     </div>
 @elseif($role === 'guru')
-    @php($guruCreateActive = request()->routeIs('guru.dispensations.create', 'guru.teacher-permits.create', 'guru.activities.create'))
-    @php($guruMoreActive = request()->routeIs('guru.activities.index', 'guru.activities.show', 'guru.notifications.*', 'guru.profile'))
+    @php($guruCreateActive = request()->routeIs('guru.dispensations.create', 'guru.student-dispensations.create', 'guru.teacher-permits.create', 'guru.activities.create'))
+    @php($guruMoreActive = request()->routeIs('guru.assignments.*', 'guru.activities.index', 'guru.activities.show', 'guru.notifications.*', 'guru.profile'))
     <div x-data="{ quickOpen: false, moreOpen: false }" @keydown.escape.window="quickOpen = false; moreOpen = false" @app:navigating.window="quickOpen = false; moreOpen = false" class="lg:hidden">
         <div x-show="quickOpen"
              x-transition:enter="transition ease-out duration-200"
@@ -149,6 +149,15 @@
                         <span class="block text-xs text-muted">Langsung terkonfirmasi menuju Guru Piket</span>
                     </span>
                 </a>
+                <a href="{{ route('guru.student-dispensations.create') }}" class="flex items-center gap-3 rounded-xl border border-line bg-slate-50/70 p-3 transition hover:border-primary/40 hover:bg-blue-50/60">
+                    <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-ink">Dispensasi Kegiatan Siswa</span>
+                        <span class="block text-xs text-muted">Melalui Pembina / Pembimbing ke Tata Usaha</span>
+                    </span>
+                </a>
                 <a href="{{ route('guru.teacher-permits.create') }}" class="flex items-center gap-3 rounded-xl border border-line bg-slate-50/70 p-3 transition hover:border-primary/40 hover:bg-blue-50/60">
                     <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
@@ -183,6 +192,19 @@
                      role="menu"
                      aria-label="Menu lainnya"
                      x-cloak>
+                    <a href="{{ route('guru.assignments.index') }}"
+                       @click="moreOpen = false"
+                       role="menuitem"
+                       @class([
+                           'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                           'bg-blue-50 text-primary' => request()->routeIs('guru.assignments.*'),
+                           'text-slate-700 hover:bg-slate-50 hover:text-ink' => !request()->routeIs('guru.assignments.*'),
+                       ])>
+                        <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path d="M9 5h6m-8 4h10M7 13h10M7 17h6m-8 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                        </svg>
+                        Penugasan Saya
+                    </a>
                     <a href="{{ route('guru.activities.index') }}"
                        @click="moreOpen = false"
                        role="menuitem"

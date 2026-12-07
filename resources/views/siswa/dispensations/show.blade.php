@@ -9,10 +9,11 @@
                     · {{ $dispensation->other_type ?: $dispensation->type->name }} · {{ $dispensation->date_start->format('d M Y') }}
                 </p>
             </div>
-            <div class="flex items-center gap-3">
-                @if(in_array($dispensation->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+            <div class="flex flex-wrap items-center gap-3">
+                @if($dispensation->isReadyForPrint())
+                    <a href="{{ route('dispensations.download', $dispensation) }}" class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-dark">Unduh PDF</a>
                     <a href="{{ route('dispensations.print', $dispensation) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-800">
-                        {{ $dispensation->isStudentPermit() ? 'Cetak / Unduh Surat Izin' : 'Cetak / Unduh Surat Dispensasi' }}
+                        {{ $dispensation->isStudentPermit() ? 'Cetak Surat Izin' : 'Cetak Surat Dispensasi' }}
                     </a>
                 @endif
                 <x-ui.badge :status="$dispensation->status">{{ $dispensation->status }}</x-ui.badge>

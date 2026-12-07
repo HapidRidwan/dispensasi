@@ -1,12 +1,13 @@
 <x-app-layout>
-    <div class="max-w-4xl mx-auto space-y-6">
+    <div class="max-w-4xl mx-auto space-y-6" data-realtime-refresh="guru-permit-{{ $permit->id }}">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">{{ $permit->title }}</h2>
                 <p class="text-sm text-muted">Surat Dinas Guru · {{ $permit->other_type ?: $permit->type?->name }} · {{ $permit->date_start->format('d M Y') }}</p>
             </div>
-            <div class="flex items-center gap-3">
-                @if(in_array($permit->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+            <div class="flex flex-wrap items-center gap-3">
+                @if($permit->isReadyForPrint())
+                    <a href="{{ route('dispensations.download', $permit) }}" class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-dark">Unduh PDF</a>
                     <a href="{{ route('dispensations.print', $permit) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-800">Cetak Surat Dinas</a>
                 @endif
                 <x-ui.badge :status="$permit->status">{{ $permit->status }}</x-ui.badge>

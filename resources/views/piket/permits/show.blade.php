@@ -1,13 +1,14 @@
 <x-app-layout>
     @php($student = $dispensation->recipients->first()?->student)
-    <div class="max-w-5xl mx-auto space-y-6">
+    <div class="max-w-5xl mx-auto space-y-6" data-realtime-refresh="piket-show-{{ $dispensation->id }}">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">{{ $dispensation->title }}</h2>
                 <p class="text-sm text-muted">Surat Izin Pribadi Siswa · {{ $dispensation->date_start->format('d M Y') }}</p>
             </div>
-            <div class="flex items-center gap-3">
-                @if(in_array($dispensation->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+            <div class="flex flex-wrap items-center gap-3">
+                @if($dispensation->isReadyForPrint())
+                    <a href="{{ route('dispensations.download', $dispensation) }}" class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">Unduh PDF</a>
                     <a href="{{ route('dispensations.print', $dispensation) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800">Cetak Surat Izin</a>
                 @endif
                 <x-ui.badge :status="$dispensation->status">{{ $dispensation->status }}</x-ui.badge>

@@ -56,15 +56,8 @@ class DispensationController extends Controller
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->orderBy('nis')->get(),
-            'extracurricularAssignments' => TeacherAssignment::query()
-                ->with('teacher.user')
-                ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
-                ->where('is_active', true)
-                ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
-                ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
-                ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
-                ->orderBy('activity_name')
-                ->get(),
+            'extracurricularAssignments' => TeacherAssignment::activeExtracurricularAssignments(),
+            'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
         ]);
     }

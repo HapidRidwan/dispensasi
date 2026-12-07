@@ -9,6 +9,7 @@ use App\Models\Dispensation;
 use App\Models\DispensationType;
 use App\Models\SchoolSignatory;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\DispensationService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -63,15 +64,8 @@ class DispensationController extends Controller
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
-            'extracurricularAssignments' => TeacherAssignment::query()
-                ->with('teacher.user')
-                ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
-                ->where('is_active', true)
-                ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
-                ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
-                ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
-                ->orderBy('activity_name')
-                ->get(),
+            'extracurricularAssignments' => TeacherAssignment::activeExtracurricularAssignments(),
+            'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
         ]);
     }
@@ -181,6 +175,6 @@ class DispensationController extends Controller
         );
 
         return redirect()->route('siswa.dispensations.show', $dispensation)
-            ->with('status', 'Pengajuan dispensasi kegiatan berhasil dikirim ke Tata Usaha.');
+            ->with('status', 'Pengajuan dispensasi kegiatan berhasil dikirim ke Pembina / Guru Pembimbing terkait.');
     }
 }

@@ -19,12 +19,17 @@ class TeacherController extends Controller
     public function index(Request $request): View
     {
         $teachers = Teacher::query()
-            ->with('user')
+            ->with([
+                'user',
+                'assignments' => fn ($query) => $query->where('is_active', true)->with('class'),
+            ])
             ->when($request->filled('q'), function ($query) use ($request): void {
                 $search = $request->string('q')->trim()->toString();
-                $query->where('nip', 'like', '%'.$search.'%')
-                    ->orWhere('position', 'like', '%'.$search.'%')
-                    ->orWhereHas('user', fn ($user) => $user->where('name', 'like', '%'.$search.'%')->orWhere('username', 'like', '%'.$search.'%'));
+                $query->where(function ($query) use ($search): void {
+                    $query->where('nip', 'like', '%'.$search.'%')
+                        ->orWhere('position', 'like', '%'.$search.'%')
+                        ->orWhereHas('user', fn ($user) => $user->where('name', 'like', '%'.$search.'%')->orWhere('username', 'like', '%'.$search.'%'));
+                });
             })
             ->latest()
             ->paginate(20)

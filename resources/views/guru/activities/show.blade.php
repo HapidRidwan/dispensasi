@@ -1,12 +1,13 @@
 <x-app-layout>
-    <div class="max-w-5xl mx-auto space-y-6">
+    <div class="max-w-5xl mx-auto space-y-6" data-realtime-refresh="guru-activity-{{ $activity->id }}">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">{{ $activity->title }}</h2>
                 <p class="text-sm text-muted">{{ $activity->other_type ?: $activity->type->name }} · {{ $activity->date_start->format('d M Y') }}</p>
             </div>
-            <div class="flex items-center gap-3">
-                @if(in_array($activity->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+            <div class="flex flex-wrap items-center gap-3">
+                @if($activity->isReadyForPrint())
+                    <a href="{{ route('dispensations.download', $activity) }}" class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-dark">Unduh PDF</a>
                     <a href="{{ route('dispensations.print', $activity) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-800">Cetak Surat Tugas</a>
                 @endif
                 <x-ui.badge :status="$activity->status">{{ $activity->status }}</x-ui.badge>

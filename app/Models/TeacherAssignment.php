@@ -86,4 +86,37 @@ class TeacherAssignment extends Model
     {
         return self::activePicketsForDate($date)->first();
     }
+
+    public function assignmentTypeLabel(): string
+    {
+        return match ($this->assignment_type) {
+            self::TYPE_HOMEROOM => 'Wali Kelas',
+            self::TYPE_DUTY => 'Guru Piket',
+            self::TYPE_EXTRACURRICULAR => 'Pembina Ekstrakurikuler',
+            default => 'Lainnya',
+        };
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public static function activeExtracurricularAssignments(?string $activityName = null, ?CarbonInterface $date = null): Collection
+    {
+        $targetDate = ($date ?? today())->toDateString();
+
+        return self::query()
+            ->with('teacher.user')
+            ->where('assignment_type', self::TYPE_EXTRACURRICULAR)
+            ->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $targetDate))
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $targetDate))
+            ->whereHas('teacher', fn ($teacher) => $teacher->where('is_active', true))
+            ->when(filled($activityName), function ($query) use ($activityName): void {
+                $normalized = mb_strtolower(trim((string) $activityName));
+                $query->whereRaw('LOWER(activity_name) = ?', [$normalized]);
+            })
+            ->orderBy('activity_name')
+            ->orderBy('id')
+            ->get();
+    }
 }

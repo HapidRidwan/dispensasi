@@ -174,6 +174,7 @@ class DispensationFlowTest extends TestCase
             'type_id' => $activityType->id, 'title' => 'Lomba', 'reason' => 'Ikut lomba', 'date_start' => now()->toDateString(),
         ]);
         $dispensation = Dispensation::where('title', 'Lomba')->firstOrFail();
+        $this->actingAs($guru)->post("/guru/dispensations/{$dispensation->id}/verify", ['approved' => true]);
 
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);

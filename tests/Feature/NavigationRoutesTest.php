@@ -68,8 +68,10 @@ class NavigationRoutesTest extends TestCase
 
         foreach ([
             route('guru.dashboard'),
+            route('guru.assignments.index'),
             route('guru.dispensations.index'),
             route('guru.dispensations.create'),
+            route('guru.student-dispensations.create'),
             route('guru.teacher-permits.index'),
             route('guru.teacher-permits.create'),
             route('guru.activities.index'),

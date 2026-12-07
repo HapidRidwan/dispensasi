@@ -33,7 +33,18 @@
                                 <td class="px-5 py-3 text-muted">{{ $teacher->nip ?? '-' }}</td>
                                 <td class="px-5 py-3 text-ink font-medium">{{ $teacher->user->name }}</td>
                                 <td class="px-5 py-3 text-muted">{{ $teacher->user->username }}</td>
-                                <td class="px-5 py-3 text-muted">{{ $teacher->position ?? '-' }}</td>
+                                <td class="px-5 py-3 text-muted">
+                                    @php($roles = $teacher->roleLabelsSummary())
+                                    @if($roles !== [])
+                                        <div class="flex flex-wrap gap-1.5">
+                                            @foreach($roles as $roleLabel)
+                                                <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-ink">{{ $roleLabel }}</span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3">
                                     <span class="inline-flex items-center gap-1.5 text-xs {{ $teacher->is_active ? 'text-green-700' : 'text-red-600' }}">
                                         <span class="h-1.5 w-1.5 rounded-full {{ $teacher->is_active ? 'bg-green-500' : 'bg-red-500' }}"></span>
@@ -74,7 +85,12 @@
                 <x-ui.input label="NIP" name="nip" :value="old('nip')" :error="$errors->first('nip')" />
                 <x-ui.input label="Telepon (opsional)" name="phone" :value="old('phone')" />
             </div>
-            <x-ui.input label="Jabatan" name="position" :value="old('position')" :error="$errors->first('position')" />
+            <x-ui.input label="Jabatan" name="position" list="teacher-position-options" :value="old('position')" placeholder="Contoh: Guru, Wali Kelas, Pembina Ekstrakurikuler" help="Guru dapat merangkap beberapa jabatan melalui menu Penugasan Guru." :error="$errors->first('position')" />
+            <datalist id="teacher-position-options">
+                @foreach(\App\Models\Teacher::positionOptions() as $positionOption)
+                    <option value="{{ $positionOption }}"></option>
+                @endforeach
+            </datalist>
             <div class="flex justify-end gap-3">
                 <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-teacher').classList.add('hidden')">Batal</x-ui.button>
                 <x-ui.button type="submit">Simpan</x-ui.button>
@@ -95,7 +111,7 @@
                     <x-ui.input label="NIP" name="nip" :value="$teacher->nip" />
                     <x-ui.input label="Telepon (opsional)" name="phone" :value="$teacher->phone" />
                 </div>
-                <x-ui.input label="Jabatan" name="position" :value="$teacher->position" />
+                <x-ui.input label="Jabatan" name="position" list="teacher-position-options" :value="$teacher->position" placeholder="Contoh: Guru, Wali Kelas, Pembina Ekstrakurikuler" />
                 <div class="flex justify-end gap-3">
                     <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-teacher-{{ $teacher->id }}').classList.add('hidden')">Batal</x-ui.button>
                     <x-ui.button type="submit">Simpan Perubahan</x-ui.button>

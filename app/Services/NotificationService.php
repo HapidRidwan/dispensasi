@@ -101,37 +101,28 @@ class NotificationService
     }
 
     /**
-     * Notifikasi setelah siswa mengajukan dispensasi kegiatan/perlombaan langsung ke Tata Usaha.
+     * Notifikasi setelah siswa atau wali kelas mengajukan dispensasi kegiatan/perlombaan ke Pembina / Pembimbing.
      */
     public function notifyStudentDispensationSubmitted(Dispensation $dispensation): void
     {
+        $responsibleUserIds = $this->responsibleUserIds($dispensation)
+            ->reject(fn ($id) => (int) $id === (int) $dispensation->applicant_user_id);
+
         $this->notifyUsers(
-            $this->adminUserIds(),
-            'Dispensasi Siswa Baru',
-            'Pengajuan dispensasi "'.$dispensation->title.'" menunggu persetujuan Tata Usaha.',
+            $responsibleUserIds,
+            'Verifikasi Dispensasi Kegiatan',
+            'Pengajuan dispensasi "'.$dispensation->title.'" menunggu verifikasi Anda sebagai Pembina / Pembimbing.',
             'DISPENSATION',
             $dispensation->id,
         );
 
-        $this->notifyUsers(
-            $this->responsibleUserIds($dispensation),
-            'Dispensasi Kegiatan Perlu Diketahui',
-            'Pengajuan dispensasi "'.$dispensation->title.'" memerlukan perhatian pembina atau pembimbing kegiatan.',
-            'DISPENSATION',
-            $dispensation->id,
-        );
-
-        $homeroomUserIds = collect();
-        foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
-            if ($recipient->student) {
-                $homeroomUserIds = $homeroomUserIds->merge($this->homeroomTeacherUserIds($recipient->student));
-            }
-        }
+        $homeroomUserIds = $this->dispensationHomeroomUserIds($dispensation)
+            ->reject(fn ($id) => (int) $id === (int) $dispensation->applicant_user_id || $responsibleUserIds->contains($id));
 
         $this->notifyUsers(
             $homeroomUserIds,
             'Dispensasi Siswa untuk Diketahui',
-            'Pengajuan dispensasi "'.$dispensation->title.'" diajukan oleh siswa perwalian Anda.',
+            'Siswa perwalian Anda mengajukan dispensasi "'.$dispensation->title.'" (menunggu verifikasi Pembina / Pembimbing).',
             'DISPENSATION',
             $dispensation->id,
         );
@@ -140,7 +131,48 @@ class NotificationService
     }
 
     /**
-     * Notifikasi setelah guru memverifikasi surat izin pribadi siswa (ke Guru Piket).
+     * Notifikasi setelah Pembina / Guru Pembimbing membuat langsung dispensasi kegiatan untuk diteruskan ke Tata Usaha.
+     */
+    public function notifyStudentDispensationReadyForAdmin(Dispensation $dispensation): void
+    {
+        $this->notifyUsers(
+            $this->adminUserIds(),
+            'Dispensasi Siswa Baru',
+            'Pengajuan dispensasi "'.$dispensation->title.'" telah diketahui Pembina/Pembimbing dan menunggu persetujuan Tata Usaha.',
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $homeroomUserIds = $this->dispensationHomeroomUserIds($dispensation)
+            ->reject(fn ($id) => (int) $id === (int) $dispensation->applicant_user_id);
+
+        $this->notifyUsers(
+            $homeroomUserIds,
+            'Dispensasi Siswa untuk Diketahui',
+            'Siswa perwalian Anda diajukan dispensasi "'.$dispensation->title.'" oleh Pembina / Pembimbing ke Tata Usaha.',
+            'DISPENSATION',
+            $dispensation->id,
+        );
+
+        $this->broadcastDispensationChange($dispensation, 'teacher_verified');
+    }
+
+    public function dispensationHomeroomUserIds(Dispensation $dispensation): Collection
+    {
+        $homeroomUserIds = collect();
+
+        foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
+            if ($recipient->student) {
+                $homeroomUserIds = $homeroomUserIds->merge($this->homeroomTeacherUserIds($recipient->student));
+            }
+        }
+
+        return $homeroomUserIds->filter()->unique()->values();
+    }
+
+    /**
+     * Notifikasi setelah guru memverifikasi surat izin pribadi siswa (ke Guru Piket)
+     * atau setelah Pembina memverifikasi dispensasi kegiatan (ke Tata Usaha).
      */
     public function notifyTeacherVerified(Dispensation $dispensation): void
     {
@@ -156,7 +188,7 @@ class NotificationService
             $this->notifyUsers(
                 $this->adminUserIds(),
                 'Dispensasi Siap Diverifikasi',
-                'Dispensasi "'.$dispensation->title.'" telah diverifikasi guru dan menunggu Tata Usaha.',
+                'Dispensasi "'.$dispensation->title.'" telah diverifikasi Pembina/Pembimbing dan menunggu persetujuan Tata Usaha.',
                 'DISPENSATION',
                 $dispensation->id,
             );
@@ -206,6 +238,28 @@ class NotificationService
             $dispensation->letter_kind === Dispensation::KIND_TEACHER_DUTY ? 'ACTIVITY' : 'DISPENSATION',
             $dispensation->id,
         );
+
+        if ($dispensation->letter_kind === Dispensation::KIND_TEACHER_DUTY) {
+            $coResponsibles = $this->responsibleUserIds($dispensation)
+                ->reject(fn ($id) => (int) $id === (int) $dispensation->applicant_user_id);
+            $homerooms = $this->dispensationHomeroomUserIds($dispensation)
+                ->reject(fn ($id) => (int) $id === (int) $dispensation->applicant_user_id || $coResponsibles->contains($id));
+
+            $this->notifyUsers(
+                $coResponsibles,
+                'Penugasan Pendamping Kegiatan',
+                'Anda tercantum pada '.$label.' "'.$dispensation->title.'" (menunggu persetujuan Tata Usaha).',
+                'ACTIVITY',
+                $dispensation->id,
+            );
+            $this->notifyUsers(
+                $homerooms,
+                'Dispensasi Siswa untuk Diketahui',
+                'Siswa perwalian Anda tercantum pada kegiatan "'.$dispensation->title.'" (menunggu persetujuan Tata Usaha).',
+                'ACTIVITY',
+                $dispensation->id,
+            );
+        }
 
         $this->broadcastDispensationChange($dispensation, 'submitted');
     }

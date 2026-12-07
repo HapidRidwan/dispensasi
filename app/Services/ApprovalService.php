@@ -30,33 +30,58 @@ class ApprovalService
         }
 
         $old = $dispensation->status;
+        $isStudentDispensation = $dispensation->isStudentDispensation();
+        $stage = $isStudentDispensation ? 'PEMBINA' : 'GURU';
 
         $dispensation->approvals()->create([
             'reviewer_id' => $guru->id,
-            'stage' => 'GURU',
+            'stage' => $stage,
             'status' => $approved ? 'APPROVED' : 'REJECTED',
             'notes' => $notes,
             'reviewed_at' => now(),
         ]);
 
         if ($approved) {
-            $updates = ['status' => Dispensation::STATUS_TEACHER_VERIFIED];
+            if ($isStudentDispensation) {
+                $dispensation->update(['status' => Dispensation::STATUS_ADMIN_REVIEW]);
+                $this->log($dispensation, $guru, 'PEMBINA_VERIFY', $old, $dispensation->status, $notes);
+                app(NotificationService::class)->notifyTeacherVerified($dispensation->fresh());
+            } else {
+                $updates = ['status' => Dispensation::STATUS_TEACHER_VERIFIED];
 
-            if (! $dispensation->picket_assignment_id && $dispensation->date_start) {
-                $picket = TeacherAssignment::activePicketForDate($dispensation->date_start);
-                if ($picket) {
-                    $updates['picket_assignment_id'] = $picket->id;
+                if (! $dispensation->picket_assignment_id && $dispensation->date_start) {
+                    $picket = TeacherAssignment::activePicketForDate($dispensation->date_start);
+                    if ($picket) {
+                        $updates['picket_assignment_id'] = $picket->id;
+                    }
+                }
+
+                $dispensation->update($updates);
+                $this->log($dispensation, $guru, 'GURU_VERIFY', $old, $dispensation->status, $notes);
+                app(NotificationService::class)->notifyTeacherVerified($dispensation->fresh());
+            }
+        } else {
+            $dispensation->update(['status' => Dispensation::STATUS_REJECTED, 'rejection_reason' => $notes]);
+            $this->log($dispensation, $guru, $isStudentDispensation ? 'PEMBINA_REJECT' : 'GURU_REJECT', $old, $dispensation->status, $notes);
+            $notifications = app(NotificationService::class);
+            $targets = collect([$dispensation->applicant_user_id])
+                ->merge($notifications->recipientUserIds($dispensation));
+
+            if ($isStudentDispensation) {
+                foreach ($dispensation->recipients()->with('student')->get() as $recipient) {
+                    if ($recipient->student) {
+                        $targets = $targets->merge($notifications->homeroomTeacherUserIds($recipient->student));
+                    }
                 }
             }
 
-            $dispensation->update($updates);
-            $this->log($dispensation, $guru, 'GURU_VERIFY', $old, $dispensation->status, $notes);
-            app(NotificationService::class)->notifyTeacherVerified($dispensation->fresh());
-        } else {
-            $dispensation->update(['status' => Dispensation::STATUS_REJECTED, 'rejection_reason' => $notes]);
-            $this->log($dispensation, $guru, 'GURU_REJECT', $old, $dispensation->status, $notes);
-            $notifications = app(NotificationService::class);
-            $notifications->notifyUsers([$dispensation->applicant_user_id], 'Surat Izin Ditolak Wali Kelas', 'Pengajuan "'.$dispensation->title.'" ditolak: '.$notes, 'DISPENSATION', $dispensation->id);
+            $notifications->notifyUsers(
+                $targets->filter(),
+                $isStudentDispensation ? 'Dispensasi Ditolak Pembina / Pembimbing' : 'Surat Izin Ditolak Wali Kelas',
+                'Pengajuan "'.$dispensation->title.'" ditolak: '.$notes,
+                'DISPENSATION',
+                $dispensation->id,
+            );
             $notifications->broadcastDispensationChange($dispensation->fresh(), 'teacher_rejected');
         }
 

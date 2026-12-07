@@ -98,7 +98,12 @@
                     </x-ui.select>
                 </div>
                 <div x-show="assignmentType === 'EXTRACURRICULAR'" x-cloak>
-                    <x-ui.input class="mt-4" label="Nama Ekstrakurikuler / Organisasi" name="activity_name" :value="old('activity_name')" x-bind:required="assignmentType === 'EXTRACURRICULAR'" x-bind:disabled="assignmentType !== 'EXTRACURRICULAR'" placeholder="Contoh: OSIS, Pramuka, Futsal" />
+                    <x-ui.input class="mt-4" label="Nama Ekstrakurikuler / Organisasi" name="activity_name" list="extracurricular-activity-options" :value="old('activity_name')" x-bind:required="assignmentType === 'EXTRACURRICULAR'" x-bind:disabled="assignmentType !== 'EXTRACURRICULAR'" placeholder="Contoh: OSIS, Pramuka, PMR, Paskibra, Futsal" />
+                    <datalist id="extracurricular-activity-options">
+                        @foreach(\App\Models\DispensationType::where('category', \App\Models\DispensationType::CATEGORY_ACTIVITY)->where('is_active', true)->orderBy('name')->pluck('name') as $activityOption)
+                            <option value="{{ $activityOption }}"></option>
+                        @endforeach
+                    </datalist>
                 </div>
                 <div x-show="assignmentType === 'DUTY'" x-cloak class="mt-4 space-y-4">
                     <div>

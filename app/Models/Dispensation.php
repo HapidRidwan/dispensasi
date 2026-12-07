@@ -129,6 +129,27 @@ class Dispensation extends Model
         return ($this->letter_kind ?? self::KIND_STUDENT_PERMIT) === self::KIND_STUDENT_PERMIT;
     }
 
+    public function isStudentDispensation(): bool
+    {
+        return $this->letter_kind === self::KIND_STUDENT_DISPENSATION;
+    }
+
+    public function isPembinaPending(): bool
+    {
+        return $this->isStudentDispensation() && $this->status === self::STATUS_SUBMITTED;
+    }
+
+    public function isReadyForPrint(): bool
+    {
+        return in_array($this->status, [
+            self::STATUS_APPROVED,
+            self::STATUS_PDF_GENERATED,
+            self::STATUS_WAITING_ENDORSEMENT,
+            self::STATUS_FINALIZED,
+            self::STATUS_COMPLETED,
+        ], true);
+    }
+
     public function letterKindLabel(): string
     {
         return match ($this->letter_kind) {

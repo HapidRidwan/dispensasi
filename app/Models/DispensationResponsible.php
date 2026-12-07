@@ -9,6 +9,8 @@ class DispensationResponsible extends Model
 {
     public const TYPE_PENANGGUNG_JAWAB = 'PENANGGUNG_JAWAB';
 
+    public const TYPE_PEMBINA = 'PEMBINA';
+
     public const TYPE_PEMBIMBING = 'PEMBIMBING';
 
     public const TYPE_PENDAMPING = 'PENDAMPING';

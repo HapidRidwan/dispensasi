@@ -55,7 +55,19 @@ class DispensationPolicy
 
     public function verify(User $user, Dispensation $dispensation): bool
     {
-        return $user->isGuru() && $dispensation->isStudentPermit() && $this->view($user, $dispensation);
+        if (! $user->isGuru() || $dispensation->status !== Dispensation::STATUS_SUBMITTED) {
+            return false;
+        }
+
+        if ($dispensation->isStudentPermit()) {
+            return $this->view($user, $dispensation);
+        }
+
+        if ($dispensation->isStudentDispensation() && $user->teacher) {
+            return $dispensation->responsibles()->where('teacher_id', $user->teacher->id)->exists();
+        }
+
+        return false;
     }
 
     public function confirmPicket(User $user, Dispensation $dispensation): bool
@@ -65,6 +77,14 @@ class DispensationPolicy
 
     public function review(User $user, Dispensation $dispensation): bool
     {
-        return $user->isAdmin() && ! $dispensation->isStudentPermit();
+        if (! $user->isAdmin() || $dispensation->isStudentPermit()) {
+            return false;
+        }
+
+        if ($dispensation->isStudentDispensation() && $dispensation->status === Dispensation::STATUS_SUBMITTED) {
+            return false;
+        }
+
+        return true;
     }
 }

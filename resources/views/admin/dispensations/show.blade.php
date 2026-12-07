@@ -1,12 +1,13 @@
 <x-app-layout>
-    <div class="max-w-5xl mx-auto space-y-6">
+    <div class="max-w-5xl mx-auto space-y-6" data-realtime-refresh="admin-show-{{ $dispensation->id }}">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">{{ $dispensation->title }}</h2>
                 <p class="text-sm text-muted">{{ $dispensation->letterKindLabel() }} · {{ $dispensation->other_type ?: $dispensation->type->name }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                @if(in_array($dispensation->status, ['APPROVED', 'PDF_GENERATED', 'WAITING_ENDORSEMENT', 'FINALIZED', 'COMPLETED'], true))
+                @if($dispensation->isReadyForPrint())
+                    <a href="{{ route('dispensations.download', $dispensation) }}" class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-dark">Unduh PDF</a>
                     <a href="{{ route('dispensations.print', $dispensation) }}" target="_blank" class="inline-flex items-center rounded-lg bg-green-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-800">
                         {{ match($dispensation->letter_kind) {
                             \App\Models\Dispensation::KIND_STUDENT_PERMIT => 'Cetak Kartu Izin',
@@ -118,6 +119,10 @@
                 @if($dispensation->isStudentPermit())
                     <div class="bg-surface border border-line rounded-xl p-5 text-xs text-muted">
                         Surat Izin Pribadi Siswa dikonfirmasi &amp; dicetak oleh <strong>Guru Piket</strong>. Tata Usaha memiliki akses lihat untuk laporan dan arsip.
+                    </div>
+                @elseif($dispensation->isStudentDispensation() && $dispensation->status === 'SUBMITTED')
+                    <div class="bg-surface border border-line rounded-xl p-5 text-xs text-muted">
+                        Dispensasi kegiatan ini masih menunggu verifikasi dari <strong>Pembina Ekstrakurikuler / Guru Pembimbing terkait</strong> sebelum dapat diproses Tata Usaha.
                     </div>
                 @else
                     @if(in_array($dispensation->status, ['SUBMITTED', 'TEACHER_VERIFIED', 'ADMIN_REVIEW'], true))

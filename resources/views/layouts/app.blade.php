@@ -116,9 +116,14 @@
                 window._notifListenerRegistered = true;
 
                 const markPageContentDirty = (event) => {
-                    if (event.target instanceof Element && event.target.closest('#page-content')) {
-                        document.getElementById('page-content')?.setAttribute('data-realtime-dirty', 'true');
+                    if (!(event.target instanceof Element) || !event.target.closest('#page-content')) {
+                        return;
                     }
+                    const form = event.target.closest('form');
+                    if (form && (form.getAttribute('method') || 'GET').toUpperCase() === 'GET') {
+                        return;
+                    }
+                    document.getElementById('page-content')?.setAttribute('data-realtime-dirty', 'true');
                 };
                 document.addEventListener('input', markPageContentDirty);
                 document.addEventListener('change', markPageContentDirty);
@@ -178,6 +183,17 @@
                                 el.innerHTML = next.innerHTML;
                             }
                         });
+                        const curNotifCount = document.getElementById('notif-count');
+                        const nextNotifCount = doc.getElementById('notif-count');
+                        if (curNotifCount && nextNotifCount) {
+                            curNotifCount.textContent = nextNotifCount.textContent;
+                            curNotifCount.className = nextNotifCount.className;
+                        }
+                        const curNotifList = document.getElementById('notif-list');
+                        const nextNotifList = doc.getElementById('notif-list');
+                        if (curNotifList && nextNotifList) {
+                            curNotifList.innerHTML = nextNotifList.innerHTML;
+                        }
                     } catch (error) {
                         console.error('Gagal memperbarui data real-time.', error);
                     }
@@ -224,7 +240,10 @@
                             const message = document.createElement('div');
                             message.className = 'text-xs text-muted mt-0.5';
                             message.textContent = e.message || '';
-                            item.append(title, message);
+                            const time = document.createElement('div');
+                            time.className = 'text-[11px] text-muted mt-1';
+                            time.textContent = 'Baru saja';
+                            item.append(title, message, time);
                             list.querySelector('.notification-empty-state')?.remove();
                             list.prepend(item);
                         }
@@ -252,6 +271,9 @@
                 @if(auth()->user()->role === 'guru_piket')
                 window.Echo.private('guru-piket')
                     .listen('.dispensation.updated', () => {
+                        scheduleRealtimeRefresh();
+                    })
+                    .listen('.teacher-assignment.updated', () => {
                         scheduleRealtimeRefresh();
                     });
                 @endif

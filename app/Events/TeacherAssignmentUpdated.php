@@ -28,6 +28,10 @@ class TeacherAssignmentUpdated implements ShouldBroadcastNow, ShouldDispatchAfte
             $channels[] = new PrivateChannel('user.'.$userId);
         }
 
+        if ($this->assignment->assignment_type === TeacherAssignment::TYPE_DUTY) {
+            $channels[] = new PrivateChannel('guru-piket');
+        }
+
         return $channels;
     }
 
