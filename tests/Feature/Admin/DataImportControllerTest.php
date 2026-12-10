@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\SchoolClass;
+use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,50 @@ class DataImportControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-disposition', 'attachment; filename=template-siswa.xlsx');
+    }
+
+    public function test_admin_can_import_and_download_school_signatory_template(): void
+    {
+        $admin = $this->admin();
+        SchoolSignatory::create([
+            'position' => 'Security',
+            'name' => 'Nama Security Lama',
+            'is_active' => true,
+        ]);
+        $upload = $this->xlsxUpload([
+            ['Jabatan', 'Nama'],
+            ['Security', 'Rudi Petugas Keamanan'],
+            ['Kepala Sekolah', 'Ahmad Kepala Sekolah'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.data-import.store'), [
+                'dataset' => 'school-signatories',
+                'file' => $upload,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', '2 baris data berhasil diimpor.');
+
+        $this->assertDatabaseHas('school_signatories', [
+            'position' => 'Security',
+            'name' => 'Rudi Petugas Keamanan',
+            'is_active' => 1,
+        ]);
+        $this->assertDatabaseHas('school_signatories', [
+            'position' => 'Kepala Sekolah',
+            'name' => 'Ahmad Kepala Sekolah',
+            'is_active' => 1,
+        ]);
+        $this->assertDatabaseMissing('school_signatories', [
+            'position' => 'Security',
+            'name' => 'Nama Security Lama',
+        ]);
+
+        $template = $this->actingAs($admin)
+            ->get(route('admin.data-import.templates', 'school-signatories'));
+
+        $template->assertOk();
+        $template->assertHeader('content-disposition', 'attachment; filename=template-penandatangan.xlsx');
     }
 
     private function admin(): User

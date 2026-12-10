@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DispensationType;
 use App\Models\SchoolClass;
+use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Teacher;
@@ -75,6 +76,15 @@ class DataImportController extends Controller
                 'deskripsi' => 'description', 'description' => 'description',
             ],
             'required' => ['name', 'category'],
+        ],
+        'school-signatories' => [
+            'filename' => 'template-penandatangan.xlsx',
+            'headers' => ['Jabatan', 'Nama'],
+            'aliases' => [
+                'jabatan' => 'position', 'position' => 'position',
+                'nama' => 'name', 'name' => 'name', 'namalengkap' => 'name',
+            ],
+            'required' => ['position', 'name'],
         ],
     ];
 
@@ -264,6 +274,10 @@ class DataImportController extends Controller
                     'category' => ['required', 'string', Rule::in([DispensationType::CATEGORY_STUDENT, DispensationType::CATEGORY_ACTIVITY, DispensationType::CATEGORY_TEACHER])],
                     'description' => ['nullable', 'string'],
                 ],
+                'school-signatories' => [
+                    'position' => ['required', 'string', 'max:100'],
+                    'name' => ['required', 'string', 'max:255'],
+                ],
             };
 
             $validator = Validator::make($row, $rules);
@@ -349,6 +363,15 @@ class DataImportController extends Controller
             SchoolClass::updateOrCreate(
                 ['name' => $row['name'], 'academic_year' => $row['academic_year']],
                 ['grade' => $row['grade'], 'major' => $row['major'] ?? null, 'is_active' => true],
+            );
+
+            return;
+        }
+
+        if ($dataset === 'school-signatories') {
+            SchoolSignatory::updateOrCreate(
+                ['position' => $row['position']],
+                ['name' => $row['name'], 'is_active' => true],
             );
 
             return;

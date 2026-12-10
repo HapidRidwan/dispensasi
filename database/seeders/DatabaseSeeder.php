@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\DispensationType;
 use App\Models\SchoolClass;
+use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Teacher;
@@ -16,6 +17,11 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        SchoolSignatory::updateOrCreate(
+            ['position' => 'Security'],
+            ['name' => 'Nama Security', 'is_active' => true]
+        );
+
         $admin = User::updateOrCreate(
             ['username' => 'admin'],
             ['name' => 'Tata Usaha', 'username' => 'admin', 'email' => 'admin@sekolah.test', 'password' => Hash::make('password123'), 'role' => 'admin', 'is_active' => true, 'email_verified_at' => now()]

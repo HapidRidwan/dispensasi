@@ -60,7 +60,6 @@ class UserController extends Controller
             'email' => $request->email,
             'password' => $request->password,
             'role' => $request->role,
-            'security_name' => $request->role === User::ROLE_GURU_PIKET ? $request->security_name : null,
             'is_active' => true,
         ]);
 
@@ -74,7 +73,6 @@ class UserController extends Controller
             'username' => ['required', 'string', 'max:255', 'unique:users,username,'.$user->id],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'role' => ['required', 'in:admin,guru,guru_piket,siswa'],
-            'security_name' => ['nullable', 'string', 'max:255', 'required_if:role,guru_piket'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
@@ -83,7 +81,6 @@ class UserController extends Controller
             'username' => Str::lower($request->username),
             'email' => $request->email ?: null,
             'role' => $request->role,
-            'security_name' => $request->role === User::ROLE_GURU_PIKET ? $request->security_name : null,
         ];
 
         if ($request->filled('password')) {

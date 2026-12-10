@@ -62,6 +62,30 @@ class SchoolSignatoryControllerTest extends TestCase
             ->assertSee('Dewi Lestari');
     }
 
+    public function test_admin_can_update_security_name_and_position(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $signatory = SchoolSignatory::updateOrCreate(
+            ['position' => 'Security'],
+            ['name' => 'Nama Lama', 'is_active' => true]
+        );
+
+        $this->actingAs($admin)
+            ->put("/admin/school-signatories/{$signatory->id}", [
+                'position' => 'Security',
+                'name' => 'Rudi Petugas Keamanan',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('school_signatories', [
+            'id' => $signatory->id,
+            'position' => 'Security',
+            'name' => 'Rudi Petugas Keamanan',
+        ]);
+    }
+
     public function test_admin_can_deactivate_a_signatory(): void
     {
         $this->seed();

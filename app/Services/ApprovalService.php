@@ -88,7 +88,7 @@ class ApprovalService
         return $dispensation->fresh();
     }
 
-    public function picketConfirm(Dispensation $dispensation, User $picketUser, bool $approved, ?string $notes = null, ?string $securityName = null): Dispensation
+    public function picketConfirm(Dispensation $dispensation, User $picketUser, bool $approved, ?string $notes = null): Dispensation
     {
         if (! $dispensation->isStudentPermit()) {
             throw new \InvalidArgumentException('Guru Piket hanya dapat mengonfirmasi surat izin pribadi siswa.');
@@ -113,10 +113,6 @@ class ApprovalService
                 'status' => Dispensation::STATUS_APPROVED,
                 'rejection_reason' => null,
             ];
-
-            if (filled($securityName)) {
-                $updates['security_name'] = $securityName;
-            }
 
             if (! $dispensation->picket_assignment_id && $dispensation->date_start) {
                 $picket = TeacherAssignment::activePicketForDate($dispensation->date_start);

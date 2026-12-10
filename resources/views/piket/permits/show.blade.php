@@ -69,12 +69,6 @@
                         <form method="POST" action="{{ route('piket.permits.confirm', $dispensation) }}">
                             @csrf
                             <input type="hidden" name="approved" value="1">
-                            <x-ui.input
-                                label="Nama Security"
-                                name="security_name"
-                                :value="old('security_name', $dispensation->security_name ?: $scheduledPicket?->security_name ?: auth()->user()->security_name)"
-                                :error="$errors->first('security_name')"
-                            />
                             <x-ui.button type="submit" class="w-full">Konfirmasi &amp; Siapkan Cetak</x-ui.button>
                         </form>
                         <x-ui.button variant="danger" class="w-full" onclick="document.getElementById('reject-permit-modal').classList.remove('hidden')">Tolak Izin</x-ui.button>

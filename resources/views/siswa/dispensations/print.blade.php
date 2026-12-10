@@ -3,10 +3,11 @@
     $student = $dispensation->recipients->first()?->student;
     $class = $student?->enrollments->first()?->class?->name ?? '-';
     $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
-    $picketTeacher = $resolvedPicket?->teacher?->user?->name;
-    $securityName = $dispensation->security_name
-        ?: $resolvedPicket?->security_name
-        ?: $resolvedPicket?->teacher?->user?->security_name;
+    $picketApproval = $dispensation->approvals->first(fn ($approval) => $approval->stage === 'GURU_PIKET' && $approval->status === 'APPROVED');
+    $picketTeacher = $picketApproval?->reviewer?->name
+        ?: $resolvedPicket?->teacher?->user?->name;
+    $securityName = $securitySignatory?->name;
+    $securityPosition = $securitySignatory?->position;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -114,7 +115,7 @@
                     <tr>
                         <td>
                             <div class="signature">
-                                <div>Security,</div>
+                                <div>{{ $securityPosition ?: 'Security' }},</div>
                                 <div class="signature-name">{{ $securityName ?: '( ................................ )' }}</div>
                             </div>
                         </td>

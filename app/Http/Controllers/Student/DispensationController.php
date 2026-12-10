@@ -108,12 +108,18 @@ class DispensationController extends Controller
             'recipients.student.enrollments.class',
             'responsibles.teacher.user',
             'document',
+            'approvals.reviewer',
         ]);
 
         if ($dispensation->isStudentPermit()) {
             return view('siswa.dispensations.print', [
                 'dispensation' => $dispensation,
                 'picketAssignment' => $dispensation->resolvedPicketAssignment(),
+                'securitySignatory' => SchoolSignatory::query()
+                    ->where('is_active', true)
+                    ->whereRaw('LOWER(TRIM(position)) = ?', ['security'])
+                    ->orderBy('id')
+                    ->first(),
             ]);
         }
 

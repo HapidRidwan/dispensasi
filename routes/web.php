@@ -119,6 +119,7 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
     Route::post('/documents/{document}/finalize', [DocumentController::class, 'finalize'])->name('documents.finalize');
     Route::get('/school-signatories', [SchoolSignatoryController::class, 'index'])->name('school-signatories.index');
     Route::post('/school-signatories', [SchoolSignatoryController::class, 'store'])->name('school-signatories.store');
+    Route::put('/school-signatories/{schoolSignatory}', [SchoolSignatoryController::class, 'update'])->name('school-signatories.update');
     Route::post('/school-signatories/{schoolSignatory}/toggle-active', [SchoolSignatoryController::class, 'toggleActive'])->name('school-signatories.toggle-active');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

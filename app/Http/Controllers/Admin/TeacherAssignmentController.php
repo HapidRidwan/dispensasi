@@ -24,7 +24,6 @@ class TeacherAssignmentController extends Controller
                 $query->where(function ($query) use ($search): void {
                     $query->where('assignment_type', 'like', '%'.$search.'%')
                         ->orWhere('activity_name', 'like', '%'.$search.'%')
-                        ->orWhere('security_name', 'like', '%'.$search.'%')
                         ->orWhereHas('teacher.user', fn ($user) => $user->where('name', 'like', '%'.$search.'%'))
                         ->orWhereHas('class', fn ($class) => $class
                             ->where('name', 'like', '%'.$search.'%')
@@ -51,7 +50,6 @@ class TeacherAssignmentController extends Controller
             'class_id' => ['required_if:assignment_type,HOMEROOM', 'nullable', 'exists:classes,id'],
             'assignment_type' => ['required', Rule::in([TeacherAssignment::TYPE_HOMEROOM, TeacherAssignment::TYPE_DUTY, TeacherAssignment::TYPE_EXTRACURRICULAR, TeacherAssignment::TYPE_OTHER])],
             'activity_name' => ['required_if:assignment_type,EXTRACURRICULAR', 'nullable', 'string', 'max:100'],
-            'security_name' => ['nullable', 'string', 'max:255'],
             'day_of_week' => ['required_if:assignment_type,DUTY', 'nullable', Rule::in(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'])],
             'start_time' => ['required_if:assignment_type,DUTY', 'nullable', 'date_format:H:i'],
             'end_time' => ['required_if:assignment_type,DUTY', 'nullable', 'date_format:H:i', 'after:start_time'],
@@ -77,7 +75,6 @@ class TeacherAssignmentController extends Controller
                 'teacher_id' => $teacherId,
                 'assignment_type' => $data['assignment_type'],
                 'activity_name' => $data['assignment_type'] === TeacherAssignment::TYPE_EXTRACURRICULAR ? $data['activity_name'] : null,
-                'security_name' => $data['assignment_type'] === TeacherAssignment::TYPE_DUTY ? ($data['security_name'] ?? null) : null,
                 'class_id' => $data['assignment_type'] === TeacherAssignment::TYPE_HOMEROOM ? $data['class_id'] : null,
                 'day_of_week' => $data['assignment_type'] === TeacherAssignment::TYPE_DUTY ? $data['day_of_week'] : null,
                 'start_time' => $data['assignment_type'] === TeacherAssignment::TYPE_DUTY ? $data['start_time'] : null,
@@ -104,7 +101,6 @@ class TeacherAssignmentController extends Controller
         abort_unless($teacherAssignment->assignment_type === TeacherAssignment::TYPE_DUTY, 404);
 
         $data = $request->validate([
-            'security_name' => ['nullable', 'string', 'max:255'],
             'day_of_week' => ['required', Rule::in(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'])],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],

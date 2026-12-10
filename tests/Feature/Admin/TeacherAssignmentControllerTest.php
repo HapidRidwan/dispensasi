@@ -81,7 +81,6 @@ class TeacherAssignmentControllerTest extends TestCase
         $this->actingAs($admin)->post('/admin/teacher-assignments', [
             'teacher_ids' => [$teacher->id],
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'security_name' => 'Budi Santoso',
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -90,7 +89,6 @@ class TeacherAssignmentControllerTest extends TestCase
         $this->assertDatabaseHas('teacher_assignments', [
             'teacher_id' => $teacher->id,
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'security_name' => 'Budi Santoso',
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -100,11 +98,10 @@ class TeacherAssignmentControllerTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin/teacher-assignments')
             ->assertOk()
-            ->assertSee('Nama Security')
-            ->assertSee('Security: Budi Santoso');
+            ->assertSee('Guru Piket');
     }
 
-    public function test_admin_can_edit_picket_security_name_and_schedule(): void
+    public function test_admin_can_edit_picket_schedule(): void
     {
         $this->seed();
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
@@ -114,7 +111,6 @@ class TeacherAssignmentControllerTest extends TestCase
         $assignment = TeacherAssignment::create([
             'teacher_id' => $teacher->id,
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'security_name' => 'Security Lama',
             'day_of_week' => 'Senin',
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -122,7 +118,6 @@ class TeacherAssignmentControllerTest extends TestCase
         ]);
 
         $this->actingAs($admin)->put("/admin/teacher-assignments/{$assignment->id}", [
-            'security_name' => 'Security Baru',
             'day_of_week' => 'Selasa',
             'start_time' => '08:00',
             'end_time' => '16:00',
@@ -130,7 +125,6 @@ class TeacherAssignmentControllerTest extends TestCase
 
         $this->assertDatabaseHas('teacher_assignments', [
             'id' => $assignment->id,
-            'security_name' => 'Security Baru',
             'day_of_week' => 'Selasa',
             'start_time' => '08:00',
             'end_time' => '16:00',

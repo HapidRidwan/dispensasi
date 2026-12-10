@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Dispensation;
 use App\Models\DispensationType;
 use App\Models\Notification;
+use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
@@ -76,7 +77,6 @@ class DispensationFlowTest extends TestCase
         $assignment = TeacherAssignment::create([
             'teacher_id' => $teacher->id,
             'assignment_type' => TeacherAssignment::TYPE_DUTY,
-            'security_name' => 'Budi Santoso',
             'day_of_week' => $days[now()->dayOfWeekIso],
             'start_time' => '07:00',
             'end_time' => '15:00',
@@ -109,15 +109,23 @@ class DispensationFlowTest extends TestCase
         // Guru Piket mengonfirmasi dan mencetak
         $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $d), [
             'approved' => 1,
-            'security_name' => 'Rudi Petugas Keamanan',
         ])
             ->assertRedirect();
 
         $d->refresh();
         $this->assertEquals(Dispensation::STATUS_APPROVED, $d->status);
         $this->assertSame($assignment->id, $d->picket_assignment_id);
-        $this->assertSame('Rudi Petugas Keamanan', $d->security_name);
         $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'new_status' => Dispensation::STATUS_APPROVED]);
+
+        SchoolSignatory::updateOrCreate(
+            ['position' => 'Security'],
+            ['name' => 'Rudi Petugas Keamanan', 'is_active' => true]
+        );
+        $this->actingAs($siswa)
+            ->get(route('dispensations.print', $d))
+            ->assertOk()
+            ->assertSee('Rudi Petugas Keamanan')
+            ->assertSee('Security');
 
         $this->flushSession();
         $download = $this->actingAs($guruPiket)->get(route('dispensations.download', $d));
@@ -139,7 +147,7 @@ class DispensationFlowTest extends TestCase
             ->assertSee('Izin Keluarga')
             ->assertSee('<table class="signature-row">', false)
             ->assertSee('Rudi Petugas Keamanan')
-            ->assertSee($guru->name)
+            ->assertSee($guruPiket->name)
             ->assertSee('KELUAR');
 
         $this->flushSession();
@@ -148,7 +156,7 @@ class DispensationFlowTest extends TestCase
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
             ->assertSee('Rudi Petugas Keamanan')
-            ->assertSee($guru->name);
+            ->assertSee($guruPiket->name);
     }
 
     public function test_picket_and_admin_rejection_require_reason(): void

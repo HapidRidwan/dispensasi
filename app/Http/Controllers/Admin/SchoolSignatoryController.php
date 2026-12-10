@@ -35,6 +35,18 @@ class SchoolSignatoryController extends Controller
         return back()->with('status', 'Penandatangan berhasil ditambahkan.');
     }
 
+    public function update(Request $request, SchoolSignatory $schoolSignatory): RedirectResponse
+    {
+        $data = $request->validate([
+            'position' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $schoolSignatory->update($data);
+
+        return back()->with('status', 'Penandatangan diperbarui.');
+    }
+
     public function toggleActive(SchoolSignatory $schoolSignatory): RedirectResponse
     {
         $schoolSignatory->update(['is_active' => ! $schoolSignatory->is_active]);

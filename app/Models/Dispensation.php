@@ -42,7 +42,6 @@ class Dispensation extends Model
         'type_id',
         'letter_kind',
         'picket_assignment_id',
-        'security_name',
         'permit_direction',
         'other_type',
         'title',

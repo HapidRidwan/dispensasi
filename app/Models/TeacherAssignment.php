@@ -22,7 +22,6 @@ class TeacherAssignment extends Model
         'class_id',
         'assignment_type',
         'activity_name',
-        'security_name',
         'day_of_week',
         'start_time',
         'end_time',

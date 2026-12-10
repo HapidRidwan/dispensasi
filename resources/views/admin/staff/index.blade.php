@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">Staf Tata Usaha &amp; Guru Piket</h2>
-                <p class="text-sm text-muted">Kelola akun staf Tata Usaha dan akun petugas Guru Piket (tambah, edit, reset password, atau hapus).</p>
+                <p class="text-sm text-muted">Kelola akun Tata Usaha dan Guru Piket.</p>
             </div>
             <x-ui.button onclick="document.getElementById('create-staff').classList.remove('hidden')">Tambah Staf / Piket</x-ui.button>
         </div>
@@ -38,9 +38,6 @@
                                 <td class="px-5 py-3 text-muted">{{ $member->email ?: '—' }}</td>
                                 <td class="px-5 py-3 text-muted">
                                     {{ $member->roleLabel() }}
-                                    @if($member->isGuruPiket() && $member->security_name)
-                                        <span class="block text-xs">Security: {{ $member->security_name }}</span>
-                                    @endif
                                 </td>
                                 <td class="px-5 py-3">
                                     <span class="inline-flex items-center gap-1.5 text-xs {{ $member->is_active ? 'text-green-700' : 'text-red-600' }}">
@@ -79,15 +76,10 @@
             <x-ui.input label="Nama" name="name" :value="old('name')" required :error="$errors->first('name')" />
             <x-ui.input label="Username" name="username" :value="old('username')" required :error="$errors->first('username')" />
             <x-ui.input label="Email Pemulihan (opsional)" name="email" type="email" :value="old('email')" :error="$errors->first('email')" />
-            <div x-data="{ role: @js(old('role', 'guru_piket')) }">
-                <x-ui.select label="Peran" name="role" required x-model="role">
-                    <option value="guru_piket">Guru Piket</option>
-                    <option value="admin">Tata Usaha</option>
-                </x-ui.select>
-                <div x-show="role === 'guru_piket'" x-cloak class="mt-4">
-                    <x-ui.input label="Nama Security" name="security_name" :value="old('security_name')" required :error="$errors->first('security_name')" placeholder="Nama petugas keamanan" />
-                </div>
-            </div>
+            <x-ui.select label="Peran" name="role" required>
+                <option value="guru_piket" @selected(old('role', 'guru_piket') === 'guru_piket')>Guru Piket</option>
+                <option value="admin" @selected(old('role') === 'admin')>Tata Usaha</option>
+            </x-ui.select>
             <x-ui.input label="Password" name="password" type="password" required :error="$errors->first('password')" />
             <div class="flex justify-end gap-3">
                 <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-staff').classList.add('hidden')">Batal</x-ui.button>
@@ -104,15 +96,10 @@
                 <x-ui.input label="Nama" name="name" :value="$member->name" required />
                 <x-ui.input label="Username" name="username" :value="$member->username" required />
                 <x-ui.input label="Email Pemulihan (opsional)" name="email" type="email" :value="$member->email" />
-                <div x-data="{ role: @js($member->role) }">
-                    <x-ui.select label="Peran" name="role" required x-model="role">
-                        <option value="guru_piket">Guru Piket</option>
-                        <option value="admin">Tata Usaha</option>
-                    </x-ui.select>
-                    <div x-show="role === 'guru_piket'" x-cloak class="mt-4">
-                        <x-ui.input label="Nama Security" name="security_name" :value="$member->security_name" required placeholder="Nama petugas keamanan" />
-                    </div>
-                </div>
+                <x-ui.select label="Peran" name="role" required>
+                    <option value="guru_piket" @selected($member->role === 'guru_piket')>Guru Piket</option>
+                    <option value="admin" @selected($member->role === 'admin')>Tata Usaha</option>
+                </x-ui.select>
                 <x-ui.input label="Password Baru (kosongkan jika tidak diubah)" name="password" type="password" />
                 <div class="flex justify-end gap-3">
                     <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-staff-{{ $member->id }}').classList.add('hidden')">Batal</x-ui.button>

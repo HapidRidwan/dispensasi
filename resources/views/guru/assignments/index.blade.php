@@ -31,9 +31,6 @@
                                         {{ $assignment->class?->name ?? '-' }}
                                     @elseif($assignment->assignment_type === \App\Models\TeacherAssignment::TYPE_DUTY)
                                         {{ $assignment->day_of_week }} · {{ substr((string) $assignment->start_time, 0, 5) }}–{{ substr((string) $assignment->end_time, 0, 5) }}
-                                        @if($assignment->security_name)
-                                            <span class="block text-xs">Security: {{ $assignment->security_name }}</span>
-                                        @endif
                                     @elseif($assignment->assignment_type === \App\Models\TeacherAssignment::TYPE_EXTRACURRICULAR)
                                         {{ $assignment->activity_name }}
                                     @else
