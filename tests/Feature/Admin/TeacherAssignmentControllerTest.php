@@ -104,6 +104,39 @@ class TeacherAssignmentControllerTest extends TestCase
             ->assertSee('Security: Budi Santoso');
     }
 
+    public function test_admin_can_edit_picket_security_name_and_schedule(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
+
+        $assignment = TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_DUTY,
+            'security_name' => 'Security Lama',
+            'day_of_week' => 'Senin',
+            'start_time' => '07:00',
+            'end_time' => '15:00',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->put("/admin/teacher-assignments/{$assignment->id}", [
+            'security_name' => 'Security Baru',
+            'day_of_week' => 'Selasa',
+            'start_time' => '08:00',
+            'end_time' => '16:00',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'id' => $assignment->id,
+            'security_name' => 'Security Baru',
+            'day_of_week' => 'Selasa',
+            'start_time' => '08:00',
+            'end_time' => '16:00',
+        ]);
+    }
+
     public function test_admin_can_assign_multiple_teachers_to_one_picket_schedule(): void
     {
         $this->seed();

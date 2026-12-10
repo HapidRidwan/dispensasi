@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportService
@@ -382,10 +382,10 @@ class ReportService
         }
 
         try {
-            (new Xlsx($spreadsheet))->save($temporaryPath);
+            (new Xls($spreadsheet))->save($temporaryPath);
 
             return response()->download($temporaryPath, $filename, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Type' => 'application/vnd.ms-excel',
             ])->deleteFileAfterSend(true);
         } catch (\Throwable $exception) {
             if (is_file($temporaryPath)) {

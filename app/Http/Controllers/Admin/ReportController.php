@@ -92,7 +92,7 @@ class ReportController extends Controller
 
         $context = $this->reports->buildContext($request, $letterKind);
         $query = $this->reports->queryByPeriod($context['start'], $context['end'], $letterKind, $search);
-        $filename = 'laporan-'.$tab.'-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xlsx';
+        $filename = 'laporan-'.$tab.'-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xls';
 
         return $this->reports->streamExcelExport($query, $filename, $tabs[$tab]['label']);
     }

@@ -52,7 +52,7 @@ class DashboardController extends Controller
     {
         $context = $this->reports->buildContext($request);
         $query = $this->reports->queryByPeriod($context['start'], $context['end']);
-        $filename = 'laporan-dispensasi-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xlsx';
+        $filename = 'laporan-dispensasi-'.$context['period'].'-'.$context['start']->toDateString().'-'.$context['end']->toDateString().'.xls';
 
         return $this->reports->streamDashboardExport(
             $query,

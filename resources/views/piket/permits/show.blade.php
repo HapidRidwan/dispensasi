@@ -72,7 +72,7 @@
                             <x-ui.input
                                 label="Nama Security"
                                 name="security_name"
-                                :value="old('security_name', $dispensation->security_name ?: $scheduledPicket?->security_name)"
+                                :value="old('security_name', $dispensation->security_name ?: $scheduledPicket?->security_name ?: auth()->user()->security_name)"
                                 :error="$errors->first('security_name')"
                             />
                             <x-ui.button type="submit" class="w-full">Konfirmasi &amp; Siapkan Cetak</x-ui.button>

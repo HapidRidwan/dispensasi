@@ -288,9 +288,15 @@ class AdminUserManagementTest extends TestCase
             'name' => 'Petugas Piket Harian',
             'username' => 'piket.harian',
             'role' => 'guru_piket',
+            'security_name' => 'Security Utama',
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('users', ['id' => $piket->id, 'name' => 'Petugas Piket Harian', 'username' => 'piket.harian']);
+        $this->assertDatabaseHas('users', [
+            'id' => $piket->id,
+            'name' => 'Petugas Piket Harian',
+            'username' => 'piket.harian',
+            'security_name' => 'Security Utama',
+        ]);
 
         // Tidak boleh menghapus akun sendiri
         $this->actingAs($admin)->delete("/admin/users/{$admin->id}")->assertSessionHasErrors('user');

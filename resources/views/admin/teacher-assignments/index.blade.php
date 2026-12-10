@@ -50,6 +50,7 @@
                                 </td>
                                 <td class="px-5 py-3 text-right whitespace-nowrap space-x-3">
                                     @if($a->assignment_type === 'DUTY' && $a->is_active)
+                                        <button type="button" onclick="document.getElementById('edit-assignment-{{ $a->id }}').classList.remove('hidden')" class="text-sm text-primary hover:underline">Edit</button>
                                         <form method="POST" action="{{ route('admin.teacher-assignments.notify-picket', $a) }}" class="inline">
                                             @csrf
                                             <button class="text-sm text-primary hover:underline">Kirim Notif Piket</button>
@@ -147,4 +148,29 @@
             </div>
         </form>
     </x-ui.modal>
+
+    @foreach($assignments as $assignment)
+        @if($assignment->assignment_type === 'DUTY')
+            <x-ui.modal title="Edit Penugasan Guru Piket" id="edit-assignment-{{ $assignment->id }}" class="hidden">
+                <form method="POST" action="{{ route('admin.teacher-assignments.update', $assignment) }}" class="space-y-4">
+                    @csrf
+                    @method('PUT')
+                    <x-ui.input label="Nama Security" name="security_name" :value="$assignment->security_name" placeholder="Nama petugas keamanan" />
+                    <x-ui.select label="Hari Piket" name="day_of_week" required>
+                        @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)
+                            <option value="{{ $day }}" @selected($assignment->day_of_week === $day)>{{ $day }}</option>
+                        @endforeach
+                    </x-ui.select>
+                    <div class="grid grid-cols-2 gap-3">
+                        <x-ui.input label="Mulai" name="start_time" type="time" :value="$assignment->start_time" required />
+                        <x-ui.input label="Selesai" name="end_time" type="time" :value="$assignment->end_time" required />
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-assignment-{{ $assignment->id }}').classList.add('hidden')">Batal</x-ui.button>
+                        <x-ui.button type="submit">Simpan Perubahan</x-ui.button>
+                    </div>
+                </form>
+            </x-ui.modal>
+        @endif
+    @endforeach
 </x-app-layout>

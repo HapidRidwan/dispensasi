@@ -38,6 +38,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'security_name',
         'is_active',
         'last_login_at',
         'two_factor_secret',

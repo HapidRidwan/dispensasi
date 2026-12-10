@@ -99,6 +99,22 @@ class TeacherAssignmentController extends Controller
         return back()->with('status', 'Penugasan guru dibuat.');
     }
 
+    public function update(Request $request, TeacherAssignment $teacherAssignment): RedirectResponse
+    {
+        abort_unless($teacherAssignment->assignment_type === TeacherAssignment::TYPE_DUTY, 404);
+
+        $data = $request->validate([
+            'security_name' => ['nullable', 'string', 'max:255'],
+            'day_of_week' => ['required', Rule::in(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'])],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        ]);
+
+        $teacherAssignment->update($data);
+
+        return back()->with('status', 'Penugasan Guru Piket diperbarui.');
+    }
+
     public function notifyPicket(TeacherAssignment $teacherAssignment, NotificationService $notifications): RedirectResponse
     {
         if ($teacherAssignment->assignment_type !== TeacherAssignment::TYPE_DUTY || ! $teacherAssignment->is_active) {

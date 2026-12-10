@@ -4,7 +4,9 @@
     $class = $student?->enrollments->first()?->class?->name ?? '-';
     $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
     $picketTeacher = $resolvedPicket?->teacher?->user?->name;
-    $securityName = $dispensation->security_name ?: $resolvedPicket?->security_name;
+    $securityName = $dispensation->security_name
+        ?: $resolvedPicket?->security_name
+        ?: $resolvedPicket?->teacher?->user?->security_name;
 @endphp
 <!DOCTYPE html>
 <html lang="id">

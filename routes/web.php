@@ -85,6 +85,7 @@ Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')-
 
     Route::get('/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('teacher-assignments.index');
     Route::post('/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('teacher-assignments.store');
+    Route::put('/teacher-assignments/{teacherAssignment}', [TeacherAssignmentController::class, 'update'])->name('teacher-assignments.update');
     Route::post('/teacher-assignments/{teacherAssignment}/notify-picket', [TeacherAssignmentController::class, 'notifyPicket'])->name('teacher-assignments.notify-picket');
     Route::delete('/teacher-assignments/{teacherAssignment}', [TeacherAssignmentController::class, 'destroy'])->name('teacher-assignments.destroy');
 
