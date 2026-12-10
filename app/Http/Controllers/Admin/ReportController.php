@@ -7,7 +7,7 @@ use App\Models\DispensationLog;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
 {
@@ -81,7 +81,7 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): BinaryFileResponse
     {
         $tabs = $this->reports->reportTabs();
         $tab = array_key_exists($request->string('tab')->toString(), $tabs)

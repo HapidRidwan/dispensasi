@@ -16,6 +16,7 @@ class ConfirmPicketPermitRequest extends FormRequest
         return [
             'approved' => ['required', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000', 'required_if:approved,0,false'],
+            'security_name' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

@@ -124,6 +124,7 @@ class PermitController extends Controller
             $request->user(),
             (bool) $request->validated('approved'),
             $request->validated('notes'),
+            $request->validated('security_name'),
         );
 
         return back()->with('status', $request->boolean('approved') ? 'Surat izin disetujui dan siap dicetak.' : 'Surat izin ditolak.');

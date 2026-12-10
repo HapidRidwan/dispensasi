@@ -4,7 +4,7 @@
     $class = $student?->enrollments->first()?->class?->name ?? '-';
     $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
     $picketTeacher = $resolvedPicket?->teacher?->user?->name;
-    $securityName = $resolvedPicket?->security_name;
+    $securityName = $dispensation->security_name ?: $resolvedPicket?->security_name;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -101,6 +101,7 @@
                     <tr><td class="label">Kelas</td><td class="separator">:</td><td class="value">{{ $class }}</td></tr>
                     <tr><td class="label">Hari, tanggal</td><td class="separator">:</td><td class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</td></tr>
                     <tr><td class="label">Jam</td><td class="separator">:</td><td class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
+                    <tr><td class="label">Judul / Keperluan</td><td class="separator">:</td><td class="value">{{ $dispensation->title }}</td></tr>
                     <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
                 </tbody>
             </table>
@@ -112,7 +113,7 @@
                         <td>
                             <div class="signature">
                                 <div>Security,</div>
-                                <div class="signature-name">{{ $securityName }}</div>
+                                <div class="signature-name">{{ $securityName ?: '( ................................ )' }}</div>
                             </div>
                         </td>
                         <td>

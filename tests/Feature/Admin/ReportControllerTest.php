@@ -124,12 +124,8 @@ class ReportControllerTest extends TestCase
             ->assertDontSee('Laporan Dispen Lomba B');
 
         $response = $this->actingAs($admin)->get('/admin/reports/export?tab=teacher-permit');
-        $response->assertOk();
-
-        $exportPath = tempnam(sys_get_temp_dir(), 'report-teacher-permit-');
-        if ($exportPath === false) {
-            $this->fail('Unable to create temporary file.');
-        }
+        $response->assertOk()->assertDownload();
+        $exportPath = $response->baseResponse->getFile()->getPathname();
 
         try {
             file_put_contents($exportPath, $response->streamedContent());
@@ -139,7 +135,22 @@ class ReportControllerTest extends TestCase
             $this->assertSame('Laporan Izin Guru C', $sheet->getCell('D2')->getValue());
             $this->assertNull($sheet->getCell('D3')->getValue());
         } finally {
-            unlink($exportPath);
+            if (is_file($exportPath)) {
+                unlink($exportPath);
+            }
+        }
+
+        $dashboardResponse = $this->actingAs($admin)->get('/admin/dashboard/export');
+        $dashboardResponse->assertOk()->assertDownload();
+        $dashboardExportPath = $dashboardResponse->baseResponse->getFile()->getPathname();
+
+        try {
+            $dashboardWorkbook = IOFactory::load($dashboardExportPath);
+            $this->assertNotNull($dashboardWorkbook->getSheetByName('Ringkasan Analitik'));
+        } finally {
+            if (is_file($dashboardExportPath)) {
+                unlink($dashboardExportPath);
+            }
         }
     }
 

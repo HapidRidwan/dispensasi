@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportService
 {
@@ -238,67 +238,61 @@ class ReportService
             });
     }
 
-    public function streamExcelExport(Builder $query, string $filename, string $sheetTitle = 'Laporan'): StreamedResponse
+    public function streamExcelExport(Builder $query, string $filename, string $sheetTitle = 'Laporan'): BinaryFileResponse
     {
         $rowsQuery = (clone $query)
             ->with(['applicant.teacher', 'type', 'recipients.student.user'])
             ->orderBy('date_start')
             ->orderBy('id');
 
-        return response()->streamDownload(function () use ($rowsQuery, $sheetTitle): void {
-            $spreadsheet = new Spreadsheet;
-            $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setTitle(mb_substr($sheetTitle, 0, 31));
-            $headings = ['Tanggal Mulai', 'Tanggal Selesai', 'Kategori Surat', 'Judul', 'Jenis', 'Nama Siswa / Guru', 'NIS / NIP', 'Pengaju', 'Tujuan', 'Status'];
-            $sheet->fromArray($headings, null, 'A1');
-            $sheet->getStyle('A1:J1')->getFont()->setBold(true);
-            $sheet->freezePane('A2');
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle(mb_substr($sheetTitle, 0, 31));
+        $headings = ['Tanggal Mulai', 'Tanggal Selesai', 'Kategori Surat', 'Judul', 'Jenis', 'Nama Siswa / Guru', 'NIS / NIP', 'Pengaju', 'Tujuan', 'Status'];
+        $sheet->fromArray($headings, null, 'A1');
+        $sheet->getStyle('A1:J1')->getFont()->setBold(true);
+        $sheet->freezePane('A2');
 
-            $row = 2;
-            foreach ($rowsQuery->lazy(250) as $dispensation) {
-                $recipients = $dispensation->recipients;
-                $studentNames = $recipients->map(fn ($recipient) => $recipient->student?->user?->name)->filter()->implode(', ');
-                $studentNumbers = $recipients->map(fn ($recipient) => $recipient->student?->nis)->filter()->implode(', ');
+        $row = 2;
+        foreach ($rowsQuery->lazy(250) as $dispensation) {
+            $recipients = $dispensation->recipients;
+            $studentNames = $recipients->map(fn ($recipient) => $recipient->student?->user?->name)->filter()->implode(', ');
+            $studentNumbers = $recipients->map(fn ($recipient) => $recipient->student?->nis)->filter()->implode(', ');
 
-                if ($studentNames === '' && in_array($dispensation->letter_kind, [Dispensation::KIND_TEACHER_PERMIT, Dispensation::KIND_TEACHER_DUTY], true)) {
-                    $studentNames = $dispensation->applicant?->name ?? '';
-                    $studentNumbers = $dispensation->applicant?->teacher?->nip ?? '';
-                }
-
-                $values = [
-                    $dispensation->date_start?->format('Y-m-d') ?? '',
-                    $dispensation->date_end?->format('Y-m-d') ?? '',
-                    $dispensation->letterKindLabel(),
-                    $dispensation->title,
-                    $dispensation->other_type ?: $dispensation->type?->name,
-                    $studentNames,
-                    $studentNumbers,
-                    $dispensation->applicant?->name,
-                    $dispensation->destination ?: $dispensation->address,
-                    $dispensation->status,
-                ];
-
-                foreach ($values as $column => $value) {
-                    $sheet->setCellValueExplicit(
-                        chr(65 + $column).$row,
-                        (string) ($value ?? ''),
-                        DataType::TYPE_STRING,
-                    );
-                }
-
-                $row++;
+            if ($studentNames === '' && in_array($dispensation->letter_kind, [Dispensation::KIND_TEACHER_PERMIT, Dispensation::KIND_TEACHER_DUTY], true)) {
+                $studentNames = $dispensation->applicant?->name ?? '';
+                $studentNumbers = $dispensation->applicant?->teacher?->nip ?? '';
             }
 
-            foreach (range('A', 'J') as $column) {
-                $sheet->getColumnDimension($column)->setAutoSize(true);
+            $values = [
+                $dispensation->date_start?->format('Y-m-d') ?? '',
+                $dispensation->date_end?->format('Y-m-d') ?? '',
+                $dispensation->letterKindLabel(),
+                $dispensation->title,
+                $dispensation->other_type ?: $dispensation->type?->name,
+                $studentNames,
+                $studentNumbers,
+                $dispensation->applicant?->name,
+                $dispensation->destination ?: $dispensation->address,
+                $dispensation->status,
+            ];
+
+            foreach ($values as $column => $value) {
+                $sheet->setCellValueExplicit(
+                    chr(65 + $column).$row,
+                    (string) ($value ?? ''),
+                    DataType::TYPE_STRING,
+                );
             }
 
-            $writer = new Xlsx($spreadsheet);
-            $writer->save('php://output');
-            $spreadsheet->disconnectWorksheets();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ]);
+            $row++;
+        }
+
+        foreach (range('A', 'J') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        return $this->downloadSpreadsheet($spreadsheet, $filename);
     }
 
     /**
@@ -318,70 +312,90 @@ class ReportService
         int $pending,
         int $approved,
         int $students,
-    ): StreamedResponse {
+    ): BinaryFileResponse {
         $rowsQuery = (clone $query)
             ->with(['applicant.teacher', 'type', 'recipients.student.user'])
             ->orderBy('date_start')
             ->orderBy('id');
 
-        return response()->streamDownload(function () use ($rowsQuery, $context, $pending, $approved, $students): void {
-            $spreadsheet = new Spreadsheet;
-            $summary = $spreadsheet->getActiveSheet();
-            $summary->setTitle('Ringkasan Analitik');
-            $summary->fromArray([
-                ['Analitik Dashboard Tata Usaha'],
-                ['Periode', $context['periodLabel']],
-                ['Rentang tanggal', $context['start']->toDateString().' s.d. '.$context['end']->toDateString()],
-                [],
-                ['Metrik', 'Jumlah'],
-                ['Pengajuan menunggu', $pending],
-                ['Pengajuan disetujui', $approved],
-                ['Total siswa', $students],
-                ['Pengajuan dalam periode', $context['total']],
-                [],
-                ['Jenis Surat', 'Jumlah'],
-                ['Surat Izin Siswa', $context['kindTotals'][Dispensation::KIND_STUDENT_PERMIT]],
-                ['Dispensasi Siswa', $context['kindTotals'][Dispensation::KIND_STUDENT_DISPENSATION]],
-                ['Dispensasi Guru', $context['kindTotals'][Dispensation::KIND_TEACHER_PERMIT]],
-                ['Surat Tugas', $context['kindTotals'][Dispensation::KIND_TEACHER_DUTY]],
-                [],
-                ['Tren Periode', 'Total', 'Surat Izin Siswa', 'Dispensasi Siswa', 'Dispensasi Guru', 'Surat Tugas'],
-            ], null, 'A1');
+        $spreadsheet = new Spreadsheet;
+        $summary = $spreadsheet->getActiveSheet();
+        $summary->setTitle('Ringkasan Analitik');
+        $summary->fromArray([
+            ['Analitik Dashboard Tata Usaha'],
+            ['Periode', $context['periodLabel']],
+            ['Rentang tanggal', $context['start']->toDateString().' s.d. '.$context['end']->toDateString()],
+            [],
+            ['Metrik', 'Jumlah'],
+            ['Pengajuan menunggu', $pending],
+            ['Pengajuan disetujui', $approved],
+            ['Total siswa', $students],
+            ['Pengajuan dalam periode', $context['total']],
+            [],
+            ['Jenis Surat', 'Jumlah'],
+            ['Surat Izin Siswa', $context['kindTotals'][Dispensation::KIND_STUDENT_PERMIT]],
+            ['Dispensasi Siswa', $context['kindTotals'][Dispensation::KIND_STUDENT_DISPENSATION]],
+            ['Dispensasi Guru', $context['kindTotals'][Dispensation::KIND_TEACHER_PERMIT]],
+            ['Surat Tugas', $context['kindTotals'][Dispensation::KIND_TEACHER_DUTY]],
+            [],
+            ['Tren Periode', 'Total', 'Surat Izin Siswa', 'Dispensasi Siswa', 'Dispensasi Guru', 'Surat Tugas'],
+        ], null, 'A1');
 
-            $summary->getStyle('A1:B1')->getFont()->setBold(true);
-            $summary->getStyle('A5:B5')->getFont()->setBold(true);
-            $summary->getStyle('A11:B11')->getFont()->setBold(true);
-            $summary->getStyle('A17:F17')->getFont()->setBold(true);
+        $summary->getStyle('A1:B1')->getFont()->setBold(true);
+        $summary->getStyle('A5:B5')->getFont()->setBold(true);
+        $summary->getStyle('A11:B11')->getFont()->setBold(true);
+        $summary->getStyle('A17:F17')->getFont()->setBold(true);
 
-            $trendRow = 18;
-            foreach ($context['trend'] as $point) {
-                $summary->fromArray([[
-                    $point['label'],
-                    $point['total'],
-                    $point['student_permit'],
-                    $point['student_dispensation'],
-                    $point['teacher_permit'],
-                    $point['teacher_duty'],
-                ]], null, 'A'.$trendRow);
-                $trendRow++;
+        $trendRow = 18;
+        foreach ($context['trend'] as $point) {
+            $summary->fromArray([[
+                $point['label'],
+                $point['total'],
+                $point['student_permit'],
+                $point['student_dispensation'],
+                $point['teacher_permit'],
+                $point['teacher_duty'],
+            ]], null, 'A'.$trendRow);
+            $trendRow++;
+        }
+
+        $details = $spreadsheet->createSheet();
+        $details->setTitle('Rincian Dispensasi');
+        $this->populateDispensationSheet($details, $rowsQuery);
+
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            foreach (range('A', $sheet === $details ? 'J' : 'F') as $column) {
+                $sheet->getColumnDimension($column)->setAutoSize(true);
             }
+        }
 
-            $details = $spreadsheet->createSheet();
-            $details->setTitle('Rincian Dispensasi');
-            $this->populateDispensationSheet($details, $rowsQuery);
+        return $this->downloadSpreadsheet($spreadsheet, $filename);
+    }
 
-            foreach ($spreadsheet->getAllSheets() as $sheet) {
-                foreach (range('A', $sheet === $details ? 'J' : 'F') as $column) {
-                    $sheet->getColumnDimension($column)->setAutoSize(true);
-                }
-            }
+    private function downloadSpreadsheet(Spreadsheet $spreadsheet, string $filename): BinaryFileResponse
+    {
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'dispensation-export-');
 
-            $writer = new Xlsx($spreadsheet);
-            $writer->save('php://output');
+        if ($temporaryPath === false) {
             $spreadsheet->disconnectWorksheets();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ]);
+            throw new \RuntimeException('Tidak dapat menyiapkan file ekspor Excel.');
+        }
+
+        try {
+            (new Xlsx($spreadsheet))->save($temporaryPath);
+
+            return response()->download($temporaryPath, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])->deleteFileAfterSend(true);
+        } catch (\Throwable $exception) {
+            if (is_file($temporaryPath)) {
+                unlink($temporaryPath);
+            }
+
+            throw $exception;
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+        }
     }
 
     private function populateDispensationSheet(Worksheet $sheet, Builder $rowsQuery): void

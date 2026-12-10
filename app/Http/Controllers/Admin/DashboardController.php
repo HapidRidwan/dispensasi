@@ -8,7 +8,7 @@ use App\Models\Student;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DashboardController extends Controller
 {
@@ -48,7 +48,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): BinaryFileResponse
     {
         $context = $this->reports->buildContext($request);
         $query = $this->reports->queryByPeriod($context['start'], $context['end']);

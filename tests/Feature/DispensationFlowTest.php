@@ -107,12 +107,16 @@ class DispensationFlowTest extends TestCase
             ->assertForbidden();
 
         // Guru Piket mengonfirmasi dan mencetak
-        $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $d), ['approved' => 1])
+        $this->actingAs($guruPiket)->post(route('piket.permits.confirm', $d), [
+            'approved' => 1,
+            'security_name' => 'Rudi Petugas Keamanan',
+        ])
             ->assertRedirect();
 
         $d->refresh();
         $this->assertEquals(Dispensation::STATUS_APPROVED, $d->status);
         $this->assertSame($assignment->id, $d->picket_assignment_id);
+        $this->assertSame('Rudi Petugas Keamanan', $d->security_name);
         $this->assertDatabaseHas('dispensation_logs', ['dispensation_id' => $d->id, 'new_status' => Dispensation::STATUS_APPROVED]);
 
         $this->flushSession();
@@ -131,8 +135,10 @@ class DispensationFlowTest extends TestCase
             ->assertSee('<table class="fields">', false)
             ->assertSee('<td class="label">', false)
             ->assertSee('<td class="separator">:', false)
+            ->assertSee('Judul / Keperluan')
+            ->assertSee('Izin Keluarga')
             ->assertSee('<table class="signature-row">', false)
-            ->assertSee('Budi Santoso')
+            ->assertSee('Rudi Petugas Keamanan')
             ->assertSee($guru->name)
             ->assertSee('KELUAR');
 
@@ -141,7 +147,7 @@ class DispensationFlowTest extends TestCase
             ->get(route('dispensations.print', $d))
             ->assertOk()
             ->assertSee('KETERANGAN IZIN')
-            ->assertSee('Budi Santoso')
+            ->assertSee('Rudi Petugas Keamanan')
             ->assertSee($guru->name);
     }
 

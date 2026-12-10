@@ -140,7 +140,7 @@
                 <tbody>
                     <tr><td>Nomor</td><td>:</td><td>{{ $docNumber }}</td></tr>
                     <tr><td>Lampiran</td><td>:</td><td>-</td></tr>
-                    <tr><td>Perihal</td><td>:</td><td class="subject">Surat Izin / Dispensasi Guru ({{ $dispensation->other_type ?: $dispensation->type?->name }})</td></tr>
+                    <tr><td>Perihal</td><td>:</td><td class="subject">Surat Izin / Dispensasi Guru ({{ $dispensation->other_type ?: $dispensation->type?->name }}) — {{ $dispensation->title }}</td></tr>
                 </tbody>
             </table>
 
@@ -179,6 +179,7 @@
             <div class="doc-title">
                 <h2>SURAT TUGAS</h2>
                 <p>Nomor: {{ $docNumber }}</p>
+                <p>{{ $dispensation->title }}</p>
             </div>
 
             <p class="body-copy indent">
@@ -240,7 +241,7 @@
                 <tbody>
                     <tr><td>Nomor</td><td>:</td><td>{{ $docNumber }}</td></tr>
                     <tr><td>Lampiran</td><td>:</td><td>-</td></tr>
-                    <tr><td>Perihal</td><td>:</td><td class="subject">Dispensasi Kegiatan Siswa ({{ $dispensation->other_type ?: $dispensation->type?->name }})</td></tr>
+                    <tr><td>Perihal</td><td>:</td><td class="subject">Dispensasi Kegiatan Siswa ({{ $dispensation->other_type ?: $dispensation->type?->name }}) — {{ $dispensation->title }}</td></tr>
                 </tbody>
             </table>
 
