@@ -266,7 +266,7 @@ class DataImportController extends Controller
                 'classes' => [
                     'name' => ['required', 'string', 'max:255'],
                     'grade' => ['required', 'string', 'max:10'],
-                    'major' => ['nullable', 'string', 'max:50'],
+                    'major' => ['nullable', Rule::in(SchoolClass::MAJORS)],
                     'academic_year' => ['required', 'string', 'max:20'],
                 ],
                 'dispensation-types' => [
@@ -280,7 +280,9 @@ class DataImportController extends Controller
                 ],
             };
 
-            $validator = Validator::make($row, $rules);
+            $validator = Validator::make($row, $rules, [
+                'major.in' => 'Jurusan harus DKV atau RPL.',
+            ]);
 
             if ($validator->fails()) {
                 foreach ($validator->errors()->all() as $message) {

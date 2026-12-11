@@ -208,7 +208,7 @@ class AdminUserManagementTest extends TestCase
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
         $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
         $student = Student::where('nis', '12002')->firstOrFail();
-        $newClass = SchoolClass::where('name', 'XI TKJ 2')->firstOrFail();
+        $newClass = SchoolClass::where('name', 'XI DKV 2')->firstOrFail();
 
         $this->actingAs($admin)->put("/admin/students/{$student->id}", [
             'name' => 'Budi Diperbarui',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchoolClass;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ClassController extends Controller
 {
@@ -31,9 +32,9 @@ class ClassController extends Controller
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'grade' => ['required', 'string', 'max:10'],
-            'major' => ['nullable', 'string', 'max:50'],
+            'major' => ['nullable', Rule::in(SchoolClass::MAJORS)],
             'academic_year' => ['required', 'string', 'max:20'],
-        ]);
+        ], ['major.in' => 'Jurusan harus DKV atau RPL.']);
 
         SchoolClass::create($request->only(['name', 'grade', 'major', 'academic_year']) + ['is_active' => true]);
 
@@ -45,9 +46,9 @@ class ClassController extends Controller
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'grade' => ['required', 'string', 'max:10'],
-            'major' => ['nullable', 'string', 'max:50'],
+            'major' => ['nullable', Rule::in(SchoolClass::MAJORS)],
             'academic_year' => ['required', 'string', 'max:20'],
-        ]);
+        ], ['major.in' => 'Jurusan harus DKV atau RPL.']);
 
         $class->update($request->only(['name', 'grade', 'major', 'academic_year']));
 

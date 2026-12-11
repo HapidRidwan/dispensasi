@@ -72,6 +72,25 @@ class DataImportControllerTest extends TestCase
         $this->assertDatabaseMissing('students', ['nis' => '99124']);
     }
 
+    public function test_class_import_rejects_a_major_other_than_dkv_or_rpl(): void
+    {
+        $admin = $this->admin();
+        $upload = $this->xlsxUpload([
+            ['Nama Kelas', 'Tingkat', 'Jurusan', 'Tahun Ajaran'],
+            ['XII TKJ 2', 'XII', 'TKJ', '2026/2027'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.data-import.store'), [
+                'dataset' => 'classes',
+                'file' => $upload,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['file' => 'Baris 2: Jurusan harus DKV atau RPL.']);
+
+        $this->assertDatabaseMissing('classes', ['name' => 'XII TKJ 2']);
+    }
+
     public function test_non_admin_cannot_download_import_template(): void
     {
         $student = User::factory()->create(['role' => User::ROLE_SISWA]);

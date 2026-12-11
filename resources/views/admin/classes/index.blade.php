@@ -24,6 +24,7 @@
                             <th class="px-5 py-3 font-medium">Jurusan</th>
                             <th class="px-5 py-3 font-medium">Tahun Ajaran</th>
                             <th class="px-5 py-3 font-medium">Status</th>
+                            <th class="px-5 py-3 font-medium text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
@@ -39,9 +40,12 @@
                                         {{ $class->is_active ? 'Aktif' : 'Nonaktif' }}
                                     </span>
                                 </td>
+                                <td class="px-5 py-3 text-right">
+                                    <button type="button" onclick="document.getElementById('edit-class-{{ $class->id }}').classList.remove('hidden')" class="text-sm text-primary hover:underline">Edit</button>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><x-ui.empty-state title="Belum ada kelas" /></td></tr>
+                            <tr><td colspan="6"><x-ui.empty-state title="Belum ada kelas" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -50,12 +54,17 @@
         </div>
     </div>
 
-    <x-ui.modal title="Tambah Kelas" id="create-class" class="{{ $errors->any() ? '' : 'hidden' }}">
+    <x-ui.modal title="Tambah Kelas" id="create-class" class="{{ $errors->any() && !old('_class_id') ? '' : 'hidden' }}">
         <form method="POST" action="{{ route('admin.classes.store') }}" class="space-y-4">
             @csrf
             <x-ui.input label="Nama Kelas" name="name" :value="old('name')" required :error="$errors->first('name')" />
             <x-ui.input label="Tingkat" name="grade" :value="old('grade')" required :error="$errors->first('grade')" />
-            <x-ui.input label="Jurusan" name="major" :value="old('major')" :error="$errors->first('major')" />
+            <x-ui.select label="Jurusan" name="major" :error="$errors->first('major')">
+                <option value="">Pilih jurusan</option>
+                @foreach(\App\Models\SchoolClass::MAJORS as $major)
+                    <option value="{{ $major }}" @selected(old('major') === $major)>{{ $major }}</option>
+                @endforeach
+            </x-ui.select>
             <x-ui.input label="Tahun Ajaran" name="academic_year" required :value="old('academic_year', date('Y').'/'.(date('Y') + 1))" :error="$errors->first('academic_year')" />
             <div class="flex justify-end gap-3">
                 <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-class').classList.add('hidden')">Batal</x-ui.button>
@@ -63,4 +72,27 @@
             </div>
         </form>
     </x-ui.modal>
+
+    @foreach($classes as $class)
+        <x-ui.modal title="Edit Kelas" id="edit-class-{{ $class->id }}" class="{{ $errors->any() && (string) old('_class_id') === (string) $class->id ? '' : 'hidden' }}">
+            <form method="POST" action="{{ route('admin.classes.update', $class) }}" class="space-y-4">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="_class_id" value="{{ $class->id }}">
+                <x-ui.input label="Nama Kelas" name="name" :value="old('name', $class->name)" required :error="$errors->first('name')" />
+                <x-ui.input label="Tingkat" name="grade" :value="old('grade', $class->grade)" required :error="$errors->first('grade')" />
+                <x-ui.select label="Jurusan" name="major" :error="$errors->first('major')">
+                    <option value="">Pilih jurusan</option>
+                    @foreach(\App\Models\SchoolClass::MAJORS as $major)
+                        <option value="{{ $major }}" @selected(old('major', $class->major) === $major)>{{ $major }}</option>
+                    @endforeach
+                </x-ui.select>
+                <x-ui.input label="Tahun Ajaran" name="academic_year" required :value="old('academic_year', $class->academic_year)" :error="$errors->first('academic_year')" />
+                <div class="flex justify-end gap-3">
+                    <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-class-{{ $class->id }}').classList.add('hidden')">Batal</x-ui.button>
+                    <x-ui.button type="submit">Simpan Perubahan</x-ui.button>
+                </div>
+            </form>
+        </x-ui.modal>
+    @endforeach
 </x-app-layout>

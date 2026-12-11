@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SchoolClass extends Model
 {
+    public const MAJORS = ['DKV', 'RPL'];
+
     protected $table = 'classes';
 
     protected $fillable = [
