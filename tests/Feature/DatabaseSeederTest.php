@@ -93,7 +93,12 @@ class DatabaseSeederTest extends TestCase
         $this->app->detectEnvironment(fn (): string => 'local');
 
         try {
-            $this->seed(DatabaseSeeder::class);
+            $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
+                ->expectsOutputToContain('Simpan kredensial awal berikut')
+                ->expectsOutputToContain('Username')
+                ->expectsOutputToContain('hasan.widianto')
+                ->assertExitCode(0);
+
             $csvRows = array_map(
                 'str_getcsv',
                 array_filter(explode(PHP_EOL, trim(Storage::disk('local')->get('akun-awal.csv'))))

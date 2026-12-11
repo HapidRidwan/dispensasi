@@ -24,9 +24,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Nama Security', 'is_active' => true]
         );
 
+        $initialCredentials = [];
         $passwordSequence = 0;
         $admin = User::firstOrNew(['username' => 'admin']);
-        $this->setInitialPassword($admin, ++$passwordSequence);
+        $this->setInitialPassword($admin, ++$passwordSequence, $initialCredentials);
         $admin->fill([
             'name' => 'Tata Usaha',
             'email' => 'admin@sekolah.test',
@@ -36,7 +37,7 @@ class DatabaseSeeder extends Seeder
         ])->save();
 
         $picket = User::firstOrNew(['username' => 'piket']);
-        $this->setInitialPassword($picket, ++$passwordSequence);
+        $this->setInitialPassword($picket, ++$passwordSequence, $initialCredentials);
         $picket->fill([
             'name' => 'Guru Piket',
             'email' => 'piket@sekolah.test',
@@ -51,7 +52,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $homeroomUser = User::firstOrNew(['username' => 'hasan.widianto']);
-        $this->setInitialPassword($homeroomUser, ++$passwordSequence);
+        $this->setInitialPassword($homeroomUser, ++$passwordSequence, $initialCredentials);
         $homeroomUser->fill([
             'name' => 'Hasan Widianto, S.Kom',
             'email' => null,
@@ -103,7 +104,7 @@ class DatabaseSeeder extends Seeder
 
         foreach ($roster as [$nis, $name]) {
             $user = User::firstOrNew(['username' => $nis]);
-            $this->setInitialPassword($user, ++$passwordSequence);
+            $this->setInitialPassword($user, ++$passwordSequence, $initialCredentials);
             $user->fill([
                 'name' => $name,
                 'email' => null,
@@ -128,6 +129,11 @@ class DatabaseSeeder extends Seeder
             ['start_date' => '2026-07-01', 'end_date' => '2027-06-30', 'is_active' => true]
         );
 
+        if ($initialCredentials !== [] && isset($this->command) && ! app()->environment('testing')) {
+            $this->command->warn('Simpan kredensial awal berikut. Sandi tidak ditampilkan ulang.');
+            $this->command->table(['Username', 'Password'], $initialCredentials);
+        }
+
         if (app()->environment('testing')) {
             $this->call(TestingSeeder::class);
         }
@@ -145,7 +151,10 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function setInitialPassword(User $user, int $sequence): void
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $credentials
+     */
+    private function setInitialPassword(User $user, int $sequence, array &$credentials): void
     {
         if ($user->exists && ! Hash::check('password123', $user->password)) {
             return;
@@ -157,6 +166,8 @@ class DatabaseSeeder extends Seeder
         if (! app()->environment('testing')) {
             $this->storeInitialCredentials([[$user->username, $password]]);
         }
+
+        $credentials[] = [$user->username, $password];
     }
 
     /**
