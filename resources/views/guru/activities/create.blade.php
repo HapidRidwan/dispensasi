@@ -46,7 +46,7 @@
                     <x-ui.input label="Tujuan / Penyelenggara" name="destination" :value="old('destination')" />
                 </div>
                 <x-ui.input label="Alamat Kegiatan" name="address" :value="old('address')" :error="$errors->first('address')" />
-                <x-ui.input label="Deskripsi / Keperluan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Deskripsi / Keperluan (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
@@ -75,9 +75,15 @@
                 <input type="hidden" name="responsibles[2][responsibility_type]" value="PENDAMPING">
             </div>
 
-            <x-signatory-picker :signatories="$schoolSignatories" />
+            <x-signatory-picker :signatories="$schoolSignatories" :teacher-assignments="$signatoryAssignments" />
 
-            <div class="bg-surface border border-line rounded-xl p-5 space-y-4" x-data="{ q: '', students: @js(\App\Models\Student::with('user')->where('is_active', true)->get()->map(fn ($s) => ['id' => $s->id, 'name' => $s->user->name, 'nis' => $s->nis, 'class' => $s->enrollments()->where('is_active', true)->first()?->class?->name])), selected: [] }">
+            <x-student-multi-picker
+                :students="$students"
+                :selected-ids="old('student_ids', [])"
+                title="Daftar Siswa yang Didampingi (opsional)"
+                description="Siswa lintas kelas yang dipilih akan masuk ke akun masing-masing dan dicetak pada lampiran surat tugas."
+                :error="$errors->first('student_ids')"
+            />
                 <div>
                     <h3 class="text-sm font-semibold text-ink">Daftar Siswa yang Didampingi (Opsional / Lampiran Terpisah)</h3>
                     <p class="text-xs text-muted">Jika siswa ditambahkan, nama mereka otomatis masuk ke akun masing-masing sebagai Surat Dispensasi Perorangan dan tercetak pada lembar lampiran Surat Tugas.</p>

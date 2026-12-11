@@ -2,6 +2,9 @@
     @php
         $otherTypeId = $types->first(fn ($type) => mb_strtolower(trim($type->name)) === 'lainnya')?->id;
         $isOtherTypeSelected = $otherTypeId && (int) old('type_id') === $otherTypeId;
+        $extracurricularTypeId = $types->first(fn ($type) => mb_strtolower(trim($type->name)) === 'ekstrakurikuler')?->id;
+        $isExtracurricularSelected = $extracurricularTypeId && (int) old('type_id') === $extracurricularTypeId;
+        $extracurricularNames = $extracurricularAssignments->pluck('activity_name')->filter()->unique()->sort()->values();
         $currentTeacherId = auth()->user()->teacher?->id;
     @endphp
     <div class="max-w-4xl mx-auto space-y-6">
@@ -13,15 +16,15 @@
             <a href="{{ route('guru.dispensations.index') }}" class="text-sm font-medium text-primary hover:underline">Kembali ke daftar →</a>
         </div>
 
-        <form method="POST" action="{{ route('guru.student-dispensations.store') }}" enctype="multipart/form-data" class="grid lg:grid-cols-3 gap-6">
+        <form method="POST" action="{{ route('guru.student-dispensations.store') }}" enctype="multipart/form-data" class="grid lg:grid-cols-3 gap-6" x-data="{ isOtherType: @js($isOtherTypeSelected), isExtracurricular: @js($isExtracurricularSelected) }">
             @csrf
             <div class="lg:col-span-2 bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Informasi Kegiatan / Perlombaan</h3>
-                <div x-data="{ isOtherType: @js($isOtherTypeSelected) }">
-                    <x-ui.select label="Jenis Kegiatan / Lomba" name="type_id" required :error="$errors->first('type_id')" @change="isOtherType = $event.target.selectedOptions[0].dataset.other === 'true'">
+                <div>
+                    <x-ui.select label="Jenis Kegiatan / Lomba" name="type_id" required :error="$errors->first('type_id')" @change="isOtherType = $event.target.selectedOptions[0].dataset.other === 'true'; isExtracurricular = $event.target.selectedOptions[0].dataset.extracurricular === 'true'">
                         <option value="">Pilih jenis kegiatan</option>
                         @foreach($types as $type)
-                            <option value="{{ $type->id }}" data-other="{{ mb_strtolower(trim($type->name)) === 'lainnya' ? 'true' : 'false' }}" @selected(old('type_id') == $type->id)>{{ $type->name }}</option>
+                            <option value="{{ $type->id }}" data-other="{{ mb_strtolower(trim($type->name)) === 'lainnya' ? 'true' : 'false' }}" data-extracurricular="{{ mb_strtolower(trim($type->name)) === 'ekstrakurikuler' ? 'true' : 'false' }}" @selected(old('type_id') == $type->id)>{{ $type->name }}</option>
                         @endforeach
                     </x-ui.select>
                     <div x-show="isOtherType"
@@ -33,6 +36,19 @@
                          x-transition:leave-end="opacity-0 -translate-y-1.5"
                          x-cloak>
                         <x-ui.input class="mt-3" label="Nama kategori lainnya" name="other_type" :value="old('other_type')" x-bind:required="isOtherType" x-bind:disabled="!isOtherType" :error="$errors->first('other_type')" />
+                    </div>
+                    <div x-show="isExtracurricular" x-cloak class="mt-3">
+                        <label for="extracurricular_activity" class="block text-sm font-medium text-ink">Pilih Ekstrakurikuler</label>
+                        <select id="extracurricular_activity" name="extracurricular_activity" x-bind:required="isExtracurricular" x-bind:disabled="!isExtracurricular" class="mt-1 block w-full rounded-lg border-line text-sm">
+                            <option value="">Pilih kegiatan ekstrakurikuler</option>
+                            @foreach($extracurricularNames as $activityName)
+                                <option value="{{ $activityName }}" @selected(old('extracurricular_activity') === $activityName)>{{ $activityName }}</option>
+                            @endforeach
+                        </select>
+                        @if($extracurricularNames->isEmpty())
+                            <p class="mt-1 text-xs text-amber-700">Belum ada pembina aktif. Hubungi Tata Usaha untuk mengatur penugasan.</p>
+                        @endif
+                        @error('extracurricular_activity')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>
                 </div>
                 <x-ui.input label="Nama Kegiatan / Perlombaan" name="title" :value="old('title')" required :error="$errors->first('title')" />
@@ -49,14 +65,14 @@
                     <x-ui.input label="Tujuan / Penyelenggara" name="destination" :value="old('destination')" />
                 </div>
                 <x-ui.input label="Alamat Lengkap Kegiatan" name="address" :value="old('address')" :error="$errors->first('address')" />
-                <x-ui.input label="Keperluan / Alasan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Keperluan / Alasan (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="space-y-6">
-                <div class="bg-surface border border-line rounded-xl p-5 space-y-3">
+                <div x-show="!isExtracurricular" x-cloak class="bg-surface border border-line rounded-xl p-5 space-y-3">
                     <h3 class="text-sm font-semibold text-ink">Pembina / Pembimbing Kegiatan</h3>
                     <p class="text-xs text-muted">Pilih Pembina Ekstrakurikuler / Guru Pembimbing kegiatan. Jika memilih Anda sendiri, pengajuan langsung ke Tata Usaha.</p>
-                    <select name="responsible_teacher_id" class="block w-full rounded-lg border-line text-sm">
+                    <select name="responsible_teacher_id" x-bind:disabled="isExtracurricular" class="block w-full rounded-lg border-line text-sm">
                         <option value="">Pilih otomatis berdasarkan kategori</option>
                         @if($extracurricularAssignments->isNotEmpty())
                             <optgroup label="Pembina Ekstrakurikuler / Organisasi">
@@ -78,18 +94,16 @@
                     @error('responsible_teacher_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
 
-                <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                    <h3 class="text-sm font-semibold text-ink">Siswa Peserta</h3>
-                    <x-ui.select label="Pilih Siswa" name="student_ids[]" required multiple class="h-44" :error="$errors->first('student_ids')">
-                        @foreach($students as $student)
-                            @php($activeEnrollment = $student->enrollments->firstWhere('is_active', true))
-                            <option value="{{ $student->id }}" @selected(in_array($student->id, (array) old('student_ids', [])))>{{ $student->user->name }} ({{ $student->nis }}) · {{ $activeEnrollment?->class?->name ?? '-' }}</option>
-                        @endforeach
-                    </x-ui.select>
-                    @error('student_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-                </div>
+                <x-student-multi-picker
+                    :students="$students"
+                    :selected-ids="old('student_ids', [])"
+                    title="Siswa Peserta"
+                    description="Pilih siswa lintas kelas. Gunakan pencarian nama/NIS atau filter kelas."
+                    required
+                    :error="$errors->first('student_ids')"
+                />
 
-                <x-signatory-picker :signatories="$schoolSignatories" />
+                <x-signatory-picker :signatories="$schoolSignatories" :teacher-assignments="$signatoryAssignments" />
 
                 <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                     <h3 class="text-sm font-semibold text-ink">Bukti / Lampiran</h3>

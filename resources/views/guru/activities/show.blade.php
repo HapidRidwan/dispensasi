@@ -22,7 +22,9 @@
                         <div><dt class="text-muted">Tanggal</dt><dd class="text-ink">{{ $activity->date_start->format('d M Y') }} {{ $activity->date_end ? ' - '.$activity->date_end->format('d M Y') : '' }}</dd></div>
                         <div><dt class="text-muted">Waktu</dt><dd class="text-ink">{{ $activity->time_start ?? '-' }} - {{ $activity->time_end ?? '-' }}</dd></div>
                         <div><dt class="text-muted">Lokasi</dt><dd class="text-ink">{{ $activity->location ?? '-' }}</dd></div>
-                        <div class="sm:col-span-2"><dt class="text-muted">Deskripsi</dt><dd class="text-ink">{{ $activity->reason }}</dd></div>
+                        @if(filled($activity->reason))
+                            <div class="sm:col-span-2"><dt class="text-muted">Deskripsi</dt><dd class="text-ink">{{ $activity->reason }}</dd></div>
+                        @endif
                     </dl>
                 </div>
 

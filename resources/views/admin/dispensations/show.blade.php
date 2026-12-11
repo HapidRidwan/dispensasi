@@ -43,7 +43,9 @@
                         @if($dispensation->isStudentPermit())
                             <div><dt class="text-muted">Guru Piket</dt><dd class="text-ink">{{ $dispensation->resolvedPicketAssignment()?->teacher?->user?->name ?? '-' }}</dd></div>
                         @endif
-                        <div class="sm:col-span-2"><dt class="text-muted">Alasan / Keperluan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @if(filled($dispensation->reason))
+                            <div class="sm:col-span-2"><dt class="text-muted">Alasan / Keperluan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @endif
                         @if($dispensation->rejection_reason)
                             <div class="sm:col-span-2"><dt class="text-muted">Alasan Penolakan</dt><dd class="text-red-600">{{ $dispensation->rejection_reason }}</dd></div>
                         @endif

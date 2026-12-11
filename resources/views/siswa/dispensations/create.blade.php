@@ -48,7 +48,7 @@
                     <x-ui.input label="Jam Mulai" name="time_start" type="time" :value="old('time_start')" />
                     <x-ui.input label="Jam Selesai" name="time_end" type="time" :value="old('time_end')" />
                 </div>
-                <x-ui.input label="Alasan Lengkap" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Alasan Lengkap (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4 h-fit">

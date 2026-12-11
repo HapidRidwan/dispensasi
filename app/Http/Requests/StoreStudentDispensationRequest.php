@@ -46,7 +46,7 @@ class StoreStudentDispensationRequest extends FormRequest
             ], ['prohibited']),
             'other_type' => [$isOtherType ? 'required' : 'nullable', 'string', 'max:100'],
             'title' => ['required', 'string', 'max:255'],
-            'reason' => ['required', 'string'],
+            'reason' => ['nullable', 'string'],
             'date_start' => ['required', 'date'],
             'date_end' => ['nullable', 'date', 'after_or_equal:date_start'],
             'time_start' => ['nullable'],
@@ -60,11 +60,11 @@ class StoreStudentDispensationRequest extends FormRequest
         ];
 
         if ($this->user()?->isGuru() || $this->user()?->isGuruPiket() || $this->user()?->isAdmin()) {
-            $rules['student_ids'] = ['required', 'array', 'min:1'];
-            $rules['student_ids.*'] = ['exists:students,id'];
+            $rules['student_ids'] = ['required', 'array', 'size:1'];
+            $rules['student_ids.*'] = ['integer', 'distinct', Rule::exists('students', 'id')->where('is_active', true)];
         } elseif ($this->user()?->isSiswa()) {
-            $rules['student_ids'] = ['sometimes', 'array'];
-            $rules['student_ids.*'] = ['exists:students,id'];
+            $rules['student_ids'] = ['sometimes', 'array', 'size:1'];
+            $rules['student_ids.*'] = ['integer', 'distinct', Rule::exists('students', 'id')->where('is_active', true)];
         }
 
         return $rules;
@@ -87,7 +87,7 @@ class StoreStudentDispensationRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if ($this->user()?->isSiswa() && ! $this->has('student_ids')) {
+        if ($this->user()?->isSiswa()) {
             $this->merge(['student_ids' => [$this->user()->student?->id]]);
         }
     }

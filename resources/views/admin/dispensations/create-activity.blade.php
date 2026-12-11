@@ -43,7 +43,7 @@
                 <x-ui.input label="Lokasi" name="location" :value="old('location')" />
                 <x-ui.input label="Tujuan" name="destination" :value="old('destination')" />
                 <x-ui.input label="Alamat Lengkap" name="address" :value="old('address')" :error="$errors->first('address')" />
-                <x-ui.input label="Deskripsi / Keperluan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Deskripsi / Keperluan (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Penanggung Jawab & Pembimbing</h3>
@@ -73,20 +73,15 @@
                 @error('responsibles')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
 
-            <x-signatory-picker :signatories="$schoolSignatories" />
+            <x-signatory-picker :signatories="$schoolSignatories" :teacher-assignments="$signatoryAssignments" />
 
-            <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
-                <h3 class="text-sm font-semibold text-ink">Peserta Siswa (Opsional — untuk lampiran terpisah &amp; dispensasi akun siswa)</h3>
-                <x-ui.select label="Pilih Siswa" name="student_ids[]" multiple class="h-48" :error="$errors->first('student_ids')">
-                    @foreach($students as $student)
-                        @php
-                            $activeEnrollment = $student->enrollments->first(fn ($enrollment) => $enrollment->is_active);
-                        @endphp
-                        <option value="{{ $student->id }}" @selected(in_array($student->id, (array) old('student_ids', [])))>{{ $student->user->name }} ({{ $student->nis }}) · {{ $activeEnrollment?->class?->name ?? 'Tanpa kelas' }}</option>
-                    @endforeach
-                </x-ui.select>
-                @error('student_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-            </div>
+            <x-student-multi-picker
+                :students="$students"
+                :selected-ids="old('student_ids', [])"
+                title="Peserta Siswa (opsional)"
+                description="Pilih siswa lintas kelas untuk lampiran dan dispensasi akun siswa."
+                :error="$errors->first('student_ids')"
+            />
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Dokumen Kegiatan</h3>

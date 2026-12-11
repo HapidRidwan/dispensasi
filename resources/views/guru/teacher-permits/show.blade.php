@@ -23,7 +23,9 @@
                 <div><dt class="text-muted">Jam</dt><dd class="text-ink">{{ $permit->time_start ?? '-' }} - {{ $permit->time_end ?? '-' }}</dd></div>
                 <div class="sm:col-span-2"><dt class="text-muted">Alamat Tujuan</dt><dd class="text-ink">{{ $permit->address ?: '-' }}</dd></div>
                 <div class="sm:col-span-2"><dt class="text-muted">Kelas / Jam Mengajar yang Ditinggalkan</dt><dd class="text-ink">{{ $permit->missed_classes ?: '-' }}</dd></div>
-                <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $permit->reason }}</dd></div>
+                @if(filled($permit->reason))
+                    <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $permit->reason }}</dd></div>
+                @endif
                 @if($permit->rejection_reason)
                     <div class="sm:col-span-2"><dt class="text-muted">Alasan Penolakan</dt><dd class="text-red-600">{{ $permit->rejection_reason }}</dd></div>
                 @endif

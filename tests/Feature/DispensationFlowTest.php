@@ -32,14 +32,16 @@ class DispensationFlowTest extends TestCase
             'type_id' => $type->id,
             'permit_direction' => 'KELUAR',
             'title' => 'Sakit',
-            'reason' => 'Demam',
             'date_start' => now()->toDateString(),
         ])->assertRedirect();
 
+        $dispensation = Dispensation::where('title', 'Sakit')->firstOrFail();
         $this->assertDatabaseHas('dispensations', [
+            'id' => $dispensation->id,
             'title' => 'Sakit',
             'letter_kind' => Dispensation::KIND_STUDENT_PERMIT,
             'status' => Dispensation::STATUS_SUBMITTED,
+            'reason' => null,
         ]);
 
         // Notifikasi ke guru wali kelas
@@ -202,7 +204,7 @@ class DispensationFlowTest extends TestCase
         $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
         $guruPiket = User::where('role', User::ROLE_GURU_PIKET)->firstOrFail();
         $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
-        $students = Student::limit(2)->pluck('id');
+        $students = Student::limit(1)->pluck('id');
 
         $this->actingAs($guru)->post('/guru/dispensations', [
             'type_id' => $type->id,
@@ -216,7 +218,7 @@ class DispensationFlowTest extends TestCase
         $d = Dispensation::latest()->firstOrFail();
         $this->assertEquals(Dispensation::KIND_STUDENT_PERMIT, $d->letter_kind);
         $this->assertEquals(Dispensation::STATUS_TEACHER_VERIFIED, $d->status);
-        $this->assertCount(2, $d->recipients);
+        $this->assertCount(1, $d->recipients);
         $this->assertDatabaseHas('dispensation_approvals', [
             'dispensation_id' => $d->id,
             'reviewer_id' => $guru->id,
@@ -227,6 +229,22 @@ class DispensationFlowTest extends TestCase
             'user_id' => $guruPiket->id,
             'dispensation_id' => $d->id,
         ]);
+    }
+
+    public function test_guru_cannot_create_a_personal_permit_for_multiple_students(): void
+    {
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+        $type = DispensationType::where('category', DispensationType::CATEGORY_STUDENT)->firstOrFail();
+
+        $this->actingAs($guru)->post('/guru/dispensations', [
+            'type_id' => $type->id,
+            'permit_direction' => 'KELUAR',
+            'title' => 'Izin Banyak Siswa',
+            'date_start' => now()->toDateString(),
+            'student_ids' => Student::limit(2)->pluck('id')->all(),
+        ])->assertSessionHasErrors('student_ids');
+
+        $this->assertDatabaseMissing('dispensations', ['title' => 'Izin Banyak Siswa']);
     }
 
     public function test_admin_can_add_an_activity_category_and_create_an_approved_student_dispensation(): void
@@ -368,7 +386,7 @@ class DispensationFlowTest extends TestCase
     {
         $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
         $type = DispensationType::where('category', 'ACTIVITY')->firstOrFail();
-        $students = Student::pluck('id')->all();
+        $students = Student::limit(4)->pluck('id')->all();
         $otherTeacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
         $otherTeacher = Teacher::where('user_id', $otherTeacherUser->id)->firstOrFail();
 

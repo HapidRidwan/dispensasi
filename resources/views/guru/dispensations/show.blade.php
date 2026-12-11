@@ -23,7 +23,9 @@
                         <div><dt class="text-muted">Waktu</dt><dd class="text-ink">{{ $dispensation->time_start ?? '-' }} - {{ $dispensation->time_end ?? '-' }}</dd></div>
                         <div><dt class="text-muted">Lokasi</dt><dd class="text-ink">{{ $dispensation->location ?? '-' }}</dd></div>
                         <div><dt class="text-muted">Tujuan</dt><dd class="text-ink">{{ $dispensation->destination ?? '-' }}</dd></div>
-                        <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @if(filled($dispensation->reason))
+                            <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @endif
                     </dl>
                 </div>
 

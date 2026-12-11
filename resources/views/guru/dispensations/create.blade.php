@@ -45,13 +45,13 @@
                     <x-ui.input label="Waktu Mulai" name="time_start" type="time" :value="old('time_start')" />
                     <x-ui.input label="Waktu Selesai" name="time_end" type="time" :value="old('time_end')" />
                 </div>
-                <x-ui.input label="Alasan" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Alasan (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="space-y-6">
                 <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                     <h3 class="text-sm font-semibold text-ink">Siswa</h3>
-                    <x-ui.select label="Pilih Siswa" name="student_ids[]" required multiple class="h-44">
+                    <x-ui.select label="Pilih Siswa" name="student_ids[]" required>
                         @foreach(\App\Models\Student::with('user')->where('is_active', true)->orderBy('nis')->get() as $s)
                             <option value="{{ $s->id }}" @selected(in_array($s->id, (array) old('student_ids', [])))>{{ $s->user->name }} ({{ $s->nis }})</option>
                         @endforeach

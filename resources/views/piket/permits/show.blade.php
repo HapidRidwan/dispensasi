@@ -26,7 +26,9 @@
                         <div><dt class="text-muted">Guru Piket Terjadwal</dt><dd class="text-ink">{{ $scheduledPicket?->teacher?->user?->name ?? 'Belum ada jadwal piket di hari tersebut' }}</dd></div>
                         <div><dt class="text-muted">Tanggal</dt><dd class="text-ink">{{ $dispensation->date_start->format('d M Y') }}{{ $dispensation->date_end ? ' s.d. '.$dispensation->date_end->format('d M Y') : '' }}</dd></div>
                         <div><dt class="text-muted">Jam</dt><dd class="text-ink">{{ $dispensation->time_start ?? '-' }} - {{ $dispensation->time_end ?? '-' }}</dd></div>
-                        <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @if(filled($dispensation->reason))
+                            <div class="sm:col-span-2"><dt class="text-muted">Alasan</dt><dd class="text-ink">{{ $dispensation->reason }}</dd></div>
+                        @endif
                         @if($dispensation->rejection_reason)
                             <div class="sm:col-span-2"><dt class="text-muted">Alasan Penolakan</dt><dd class="text-red-600">{{ $dispensation->rejection_reason }}</dd></div>
                         @endif

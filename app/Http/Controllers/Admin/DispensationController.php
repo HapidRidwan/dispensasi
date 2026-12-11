@@ -55,10 +55,11 @@ class DispensationController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(),
-            'students' => Student::query()->with(['user', 'enrollments.class'])->orderBy('nis')->get(),
+            'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
             'extracurricularAssignments' => TeacherAssignment::activeExtracurricularAssignments(),
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+            'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
         ]);
     }
 
@@ -84,6 +85,7 @@ class DispensationController extends Controller
                 ->get(),
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+            'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
         ]);
     }
 
@@ -111,9 +113,10 @@ class DispensationController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(),
-            'students' => Student::query()->with(['user', 'enrollments.class'])->orderBy('nis')->get(),
+            'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+            'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
         ]);
     }
 

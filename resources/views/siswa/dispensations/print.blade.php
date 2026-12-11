@@ -4,8 +4,8 @@
     $class = $student?->enrollments->first()?->class?->name ?? '-';
     $resolvedPicket = $picketAssignment ?? $dispensation->resolvedPicketAssignment();
     $picketApproval = $dispensation->approvals->first(fn ($approval) => $approval->stage === 'GURU_PIKET' && $approval->status === 'APPROVED');
-    $picketTeacher = $picketApproval?->reviewer?->name
-        ?: $resolvedPicket?->teacher?->user?->name;
+    $picketTeacher = $resolvedPicket?->teacher?->user?->name
+        ?: $picketApproval?->reviewer?->name;
     $securityName = $securitySignatory?->name;
     $securityPosition = $securitySignatory?->position;
 @endphp
@@ -105,7 +105,9 @@
                     <tr><td class="label">Hari, tanggal</td><td class="separator">:</td><td class="value">{{ ucfirst($dispensation->date_start->locale('id')->translatedFormat('l, d F Y')) }}</td></tr>
                     <tr><td class="label">Jam</td><td class="separator">:</td><td class="value">{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' - '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
                     <tr><td class="label">Judul / Keperluan</td><td class="separator">:</td><td class="value">{{ $dispensation->title }}</td></tr>
-                    <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
+                    @if(filled($dispensation->reason))
+                        <tr><td class="label">Alasan</td><td class="separator">:</td><td class="value">{{ $dispensation->reason }}</td></tr>
+                    @endif
                 </tbody>
             </table>
 

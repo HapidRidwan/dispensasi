@@ -15,6 +15,10 @@ class TestingSeeder extends Seeder
 {
     public function run(): void
     {
+        User::query()
+            ->whereIn('username', ['admin', 'piket'])
+            ->update(['password' => Hash::make('password123')]);
+
         $guruUser = User::updateOrCreate(
             ['username' => 'guru'],
             ['name' => 'Pak Budi', 'username' => 'guru', 'email' => 'guru@sekolah.test', 'password' => Hash::make('password123'), 'role' => 'guru', 'is_active' => true, 'email_verified_at' => now()]

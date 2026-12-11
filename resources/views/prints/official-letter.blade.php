@@ -167,7 +167,9 @@
                     <tr><td>Waktu</td><td>:</td><td>{{ $dispensation->time_start ? substr($dispensation->time_start, 0, 5) : '-' }}{{ $dispensation->time_end ? ' – '.substr($dispensation->time_end, 0, 5) : '' }}</td></tr>
                     <tr><td>Alamat / Tujuan</td><td>:</td><td>{{ $dispensation->address ?: $dispensation->destination ?: $dispensation->location ?: '-' }}</td></tr>
                     <tr><td>Kelas / Jam Mengajar yang Ditinggalkan</td><td>:</td><td>{{ $dispensation->missed_classes ?: '-' }}</td></tr>
-                    <tr><td>Keterangan / Alasan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @if(filled($dispensation->reason))
+                        <tr><td>Keterangan / Alasan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @endif
                 </tbody>
             </table>
 
@@ -225,7 +227,9 @@
                     @if($dispensation->address)
                         <tr><td>Alamat</td><td>:</td><td>{{ $dispensation->address }}</td></tr>
                     @endif
-                    <tr><td>Keperluan / Uraian</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @if(filled($dispensation->reason))
+                        <tr><td>Keperluan / Uraian</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @endif
                     @if($recipients->isNotEmpty())
                         <tr><td>Peserta Didik</td><td>:</td><td>Daftar {{ $recipients->count() }} siswa tercantum pada lampiran lembar terpisah.</td></tr>
                     @endif
@@ -322,7 +326,9 @@
                     @if($dispensation->address)
                         <tr><td>Alamat</td><td>:</td><td>{{ $dispensation->address }}</td></tr>
                     @endif
-                    <tr><td>Keperluan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @if(filled($dispensation->reason))
+                        <tr><td>Keperluan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                    @endif
                 </tbody>
             </table>
 

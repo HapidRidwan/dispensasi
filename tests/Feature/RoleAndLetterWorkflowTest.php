@@ -257,6 +257,73 @@ class RoleAndLetterWorkflowTest extends TestCase
         $this->assertDatabaseMissing('dispensations', ['title' => 'Lomba Tanpa Pembimbing']);
     }
 
+    public function test_extracurricular_dispensation_links_all_active_mentors_and_accepts_cross_class_students_without_reason(): void
+    {
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $activityType = DispensationType::where('name', 'Ekstrakurikuler')
+            ->where('category', DispensationType::CATEGORY_ACTIVITY)
+            ->firstOrFail();
+        $studentClassId = $siswa->student->enrollments()->where('is_active', true)->value('class_id');
+        $crossClassStudent = Student::whereHas('enrollments', fn ($query) => $query
+            ->where('is_active', true)
+            ->where('class_id', '!=', $studentClassId))
+            ->firstOrFail();
+        $mentorTeachers = Teacher::whereIn(
+            'user_id',
+            User::whereIn('username', ['guru', 'guru2'])->pluck('id'),
+        )->get();
+
+        foreach ($mentorTeachers as $mentorTeacher) {
+            TeacherAssignment::create([
+                'teacher_id' => $mentorTeacher->id,
+                'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+                'activity_name' => 'Teater',
+                'is_active' => true,
+            ]);
+        }
+
+        $this->actingAs($siswa)->post('/siswa/student-dispensations', [
+            'type_id' => $activityType->id,
+            'extracurricular_activity' => 'Teater',
+            'title' => 'Pentas Teater',
+            'date_start' => now()->toDateString(),
+            'student_ids' => [$crossClassStudent->id],
+        ])->assertRedirect();
+
+        $dispensation = Dispensation::where('title', 'Pentas Teater')->firstOrFail();
+        $this->assertDatabaseHas('dispensations', [
+            'id' => $dispensation->id,
+            'other_type' => 'Teater',
+            'reason' => null,
+        ]);
+        $this->assertCount(2, $dispensation->recipients);
+        $this->assertCount($mentorTeachers->count(), $dispensation->responsibles);
+
+        foreach ($mentorTeachers as $mentorTeacher) {
+            $this->assertDatabaseHas('notifications', [
+                'user_id' => $mentorTeacher->user_id,
+                'dispensation_id' => $dispensation->id,
+            ]);
+        }
+    }
+
+    public function test_extracurricular_dispensation_cannot_be_submitted_without_an_assigned_mentor(): void
+    {
+        $siswa = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $activityType = DispensationType::where('name', 'Ekstrakurikuler')
+            ->where('category', DispensationType::CATEGORY_ACTIVITY)
+            ->firstOrFail();
+
+        $this->actingAs($siswa)->post('/siswa/student-dispensations', [
+            'type_id' => $activityType->id,
+            'extracurricular_activity' => 'Ekskul Belum Ditugaskan',
+            'title' => 'Pengajuan Tanpa Pembina',
+            'date_start' => now()->toDateString(),
+        ])->assertSessionHasErrors('extracurricular_activity');
+
+        $this->assertDatabaseMissing('dispensations', ['title' => 'Pengajuan Tanpa Pembina']);
+    }
+
     public function test_tata_usaha_can_create_guru_piket_account_and_notify_scheduled_picket_teachers_via_websocket(): void
     {
         Event::fake([NotificationCreated::class, DispensationUpdated::class, TeacherAssignmentUpdated::class]);

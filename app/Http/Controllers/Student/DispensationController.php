@@ -67,6 +67,7 @@ class DispensationController extends Controller
             'extracurricularAssignments' => TeacherAssignment::activeExtracurricularAssignments(),
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
             'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+            'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
         ]);
     }
 

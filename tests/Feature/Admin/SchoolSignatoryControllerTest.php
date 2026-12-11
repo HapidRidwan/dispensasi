@@ -232,6 +232,51 @@ class SchoolSignatoryControllerTest extends TestCase
         ], $dispensation->signature_details);
     }
 
+    public function test_assignment_signatory_available_for_future_letter_date_is_saved_as_snapshot(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $student = Student::where('nis', '12001')->firstOrFail();
+        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
+        $classId = $student->enrollments()->where('is_active', true)->value('class_id');
+        $letterDate = now()->addDays(10)->toDateString();
+        $assignment = TeacherAssignment::create([
+            'teacher_id' => $teacher->id,
+            'class_id' => $classId,
+            'assignment_type' => TeacherAssignment::TYPE_HOMEROOM,
+            'start_date' => $letterDate,
+            'end_date' => now()->addDays(30)->toDateString(),
+            'is_active' => true,
+        ]);
+        $type = DispensationType::where('category', DispensationType::CATEGORY_ACTIVITY)->firstOrFail();
+        $otherTeacher = Teacher::where('user_id', User::where('email', 'guru2@sekolah.test')->value('id'))->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/activities/create')
+            ->assertOk()
+            ->assertSee($teacher->user->name);
+
+        $this->actingAs($admin)
+            ->post('/admin/activities', [
+                'type_id' => $type->id,
+                'title' => 'Kegiatan dengan Wali Kelas',
+                'date_start' => $letterDate,
+                'student_ids' => [$student->id],
+                'signatory_assignment_ids' => [$assignment->id],
+                'responsibles' => [
+                    ['teacher_id' => $teacher->id, 'responsibility_type' => 'PENANGGUNG_JAWAB'],
+                    ['teacher_id' => $otherTeacher->id, 'responsibility_type' => 'PEMBIMBING'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $dispensation = Dispensation::where('title', 'Kegiatan dengan Wali Kelas')->firstOrFail();
+        $this->assertSame([
+            ['position' => 'Wali Kelas '.$student->enrollments()->where('is_active', true)->firstOrFail()->class->name, 'name' => $teacher->user->name],
+        ], $dispensation->signature_details);
+    }
+
     public function test_inactive_signatories_cannot_be_selected(): void
     {
         $this->seed();

@@ -95,8 +95,11 @@ class DatabaseSeederTest extends TestCase
         try {
             $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
                 ->expectsOutputToContain('Simpan kredensial awal berikut')
-                ->expectsOutputToContain('Username')
-                ->expectsOutputToContain('hasan.widianto')
+                ->expectsOutputToContain('HAPID RIDWAN HIDAYAT')
+                ->assertExitCode(0);
+
+            $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
+                ->doesntExpectOutputToContain('HAPID RIDWAN HIDAYAT')
                 ->assertExitCode(0);
 
             $csvRows = array_map(
@@ -116,6 +119,7 @@ class DatabaseSeederTest extends TestCase
             $this->assertContains('hasan.widianto', $usernames);
         } finally {
             Storage::disk('local')->delete('akun-awal.csv');
+            Storage::disk('local')->delete('akun-awal-ditampilkan');
         }
     }
 }

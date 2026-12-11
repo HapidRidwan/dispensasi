@@ -27,24 +27,26 @@ class DatabaseSeeder extends Seeder
         $initialCredentials = [];
         $passwordSequence = 0;
         $admin = User::firstOrNew(['username' => 'admin']);
-        $this->setInitialPassword($admin, ++$passwordSequence, $initialCredentials);
         $admin->fill([
             'name' => 'Tata Usaha',
             'email' => 'admin@sekolah.test',
             'role' => User::ROLE_ADMIN,
             'is_active' => true,
             'email_verified_at' => now(),
-        ])->save();
+        ]);
+        $this->setInitialPassword($admin, ++$passwordSequence, $initialCredentials);
+        $admin->save();
 
         $picket = User::firstOrNew(['username' => 'piket']);
-        $this->setInitialPassword($picket, ++$passwordSequence, $initialCredentials);
         $picket->fill([
             'name' => 'Guru Piket',
             'email' => 'piket@sekolah.test',
             'role' => User::ROLE_GURU_PIKET,
             'is_active' => true,
             'email_verified_at' => now(),
-        ])->save();
+        ]);
+        $this->setInitialPassword($picket, ++$passwordSequence, $initialCredentials);
+        $picket->save();
 
         $rosterClass = SchoolClass::updateOrCreate(
             ['name' => 'XII-RPL2', 'academic_year' => '2026/2027'],
@@ -52,14 +54,15 @@ class DatabaseSeeder extends Seeder
         );
 
         $homeroomUser = User::firstOrNew(['username' => 'hasan.widianto']);
-        $this->setInitialPassword($homeroomUser, ++$passwordSequence, $initialCredentials);
         $homeroomUser->fill([
             'name' => 'Hasan Widianto, S.Kom',
             'email' => null,
             'role' => User::ROLE_GURU,
             'is_active' => true,
             'email_verified_at' => null,
-        ])->save();
+        ]);
+        $this->setInitialPassword($homeroomUser, ++$passwordSequence, $initialCredentials);
+        $homeroomUser->save();
 
         $homeroomTeacher = Teacher::updateOrCreate(
             ['user_id' => $homeroomUser->id],
@@ -104,14 +107,15 @@ class DatabaseSeeder extends Seeder
 
         foreach ($roster as [$nis, $name]) {
             $user = User::firstOrNew(['username' => $nis]);
-            $this->setInitialPassword($user, ++$passwordSequence, $initialCredentials);
             $user->fill([
                 'name' => $name,
                 'email' => null,
                 'role' => User::ROLE_SISWA,
                 'is_active' => true,
                 'email_verified_at' => null,
-            ])->save();
+            ]);
+            $this->setInitialPassword($user, ++$passwordSequence, $initialCredentials);
+            $user->save();
 
             $student = Student::updateOrCreate(
                 ['nis' => $nis],
@@ -129,9 +133,24 @@ class DatabaseSeeder extends Seeder
             ['start_date' => '2026-07-01', 'end_date' => '2027-06-30', 'is_active' => true]
         );
 
-        if ($initialCredentials !== [] && isset($this->command) && ! app()->environment('testing')) {
-            $this->command->warn('Simpan kredensial awal berikut. Sandi tidak ditampilkan ulang.');
-            $this->command->table(['Username', 'Password'], $initialCredentials);
+        if (isset($this->command) && ! app()->environment('testing')) {
+            $disk = Storage::disk('local');
+            $displayedMarker = 'akun-awal-ditampilkan';
+
+            if (! $disk->exists($displayedMarker)) {
+                $credentialsToDisplay = $this->loadStoredInitialCredentials();
+                $credentialsToDisplay = $credentialsToDisplay !== [] ? $credentialsToDisplay : $initialCredentials;
+            } else {
+                $credentialsToDisplay = $initialCredentials;
+            }
+
+            if ($credentialsToDisplay !== []) {
+                $this->displayInitialCredentials($credentialsToDisplay);
+
+                if (! $disk->exists($displayedMarker) && ! $disk->put($displayedMarker, now()->toIso8601String())) {
+                    throw new RuntimeException('Penanda tampilan kredensial awal tidak dapat disimpan.');
+                }
+            }
         }
 
         if (app()->environment('testing')) {
@@ -152,7 +171,7 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * @param  array<int, array{0: string, 1: string}>  $credentials
+     * @param  array<int, array{0: string, 1: string, 2: string}>  $credentials
      */
     private function setInitialPassword(User $user, int $sequence, array &$credentials): void
     {
@@ -167,7 +186,71 @@ class DatabaseSeeder extends Seeder
             $this->storeInitialCredentials([[$user->username, $password]]);
         }
 
-        $credentials[] = [$user->username, $password];
+        $credentials[] = [$user->name, $user->username, $password];
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string, 2: string}>  $credentials
+     */
+    private function displayInitialCredentials(array $credentials): void
+    {
+        $this->command->warn('Simpan kredensial awal berikut dengan aman.');
+        $this->command->line('Nama | Username | Password');
+
+        foreach ($credentials as [$name, $username, $password]) {
+            $this->command->line("{$name} | {$username} | {$password}");
+        }
+    }
+
+    /**
+     * @return array<int, array{0: string, 1: string, 2: string}>
+     */
+    private function loadStoredInitialCredentials(): array
+    {
+        $disk = Storage::disk('local');
+        $path = 'akun-awal.csv';
+
+        if (! $disk->exists($path)) {
+            return [];
+        }
+
+        $lines = preg_split('/\r\n|\n|\r/', trim($disk->get($path)));
+
+        if ($lines === false || $lines === ['']) {
+            return [];
+        }
+
+        if (str_getcsv(array_shift($lines)) !== ['username', 'password']) {
+            throw new RuntimeException('Format file kredensial awal tidak valid.');
+        }
+
+        $storedCredentials = [];
+        foreach ($lines as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $row = str_getcsv($line);
+
+            if (count($row) !== 2 || $row[0] === '' || $row[1] === '') {
+                throw new RuntimeException('Baris pada file kredensial awal tidak valid.');
+            }
+
+            $storedCredentials[] = $row;
+        }
+
+        $names = User::query()
+            ->whereIn('username', array_unique(array_column($storedCredentials, 0)))
+            ->pluck('name', 'username');
+
+        $credentials = [];
+        foreach ($storedCredentials as [$username, $password]) {
+            if ($names->has($username)) {
+                $credentials[] = [$names->get($username), $username, $password];
+            }
+        }
+
+        return $credentials;
     }
 
     /**

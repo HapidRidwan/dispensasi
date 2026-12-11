@@ -50,21 +50,22 @@
                     <x-ui.input label="Waktu Mulai" name="time_start" type="time" :value="old('time_start')" />
                     <x-ui.input label="Waktu Selesai" name="time_end" type="time" :value="old('time_end')" />
                 </div>
-                <x-ui.input label="Alasan Lengkap" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Alasan Lengkap (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="space-y-6">
-                <div class="bg-surface border border-line rounded-xl p-5 space-y-4" x-data="{ q: '', students: @js($studentItems) }">
+                <div class="bg-surface border border-line rounded-xl p-5 space-y-4" x-data="{ q: '', students: @js($studentItems), selectedStudentId: @js((string) old('student_ids.0', '')) }">
                     <h3 class="text-sm font-semibold text-ink">Siswa</h3>
                     <x-ui.input label="Cari Siswa" x-model="q" placeholder="Filter nama atau NIS..." />
                     <div>
                         <label class="block text-sm font-medium text-ink mb-1">Pilih Siswa</label>
-                        <select name="student_ids[]" required multiple class="w-full h-44 rounded-lg border border-line bg-white text-sm text-ink focus:border-primary focus:ring-primary/20">
+                        <select name="student_ids[]" x-model="selectedStudentId" required class="w-full rounded-lg border border-line bg-white text-sm text-ink focus:border-primary focus:ring-primary/20">
+                            <option value="">Pilih satu siswa</option>
                             <template x-for="s in students.filter(x => q.trim() === '' || x.name.toLowerCase().includes(q.toLowerCase()) || x.nis.includes(q))" :key="s.id">
                                 <option :value="s.id" x-text="s.name + ' (' + s.nis + ') · ' + s.class"></option>
                             </template>
                         </select>
-                        <p class="mt-1 text-xs text-muted">Tahan Ctrl/Cmd untuk memilih lebih dari satu siswa.</p>
+                        <p class="mt-1 text-xs text-muted">Surat izin pribadi hanya untuk satu siswa.</p>
                         @error('student_ids')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                         @error('student_ids.*')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>

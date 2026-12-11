@@ -86,6 +86,29 @@ class TeacherAssignment extends Model
         return self::activePicketsForDate($date)->first();
     }
 
+    /**
+     * @return Collection<int, self>
+     */
+    public static function activeSignatoryAssignments(?CarbonInterface $date = null): Collection
+    {
+        $query = self::query()
+            ->with(['teacher.user', 'class'])
+            ->where('is_active', true)
+            ->whereHas('teacher', fn ($teacher) => $teacher->where('is_active', true))
+            ->orderBy('assignment_type')
+            ->orderBy('class_id')
+            ->orderBy('activity_name');
+
+        if ($date !== null) {
+            $targetDate = $date->toDateString();
+            $query
+                ->where(fn ($assignments) => $assignments->whereNull('start_date')->orWhereDate('start_date', '<=', $targetDate))
+                ->where(fn ($assignments) => $assignments->whereNull('end_date')->orWhereDate('end_date', '>=', $targetDate));
+        }
+
+        return $query->get();
+    }
+
     public function assignmentTypeLabel(): string
     {
         return match ($this->assignment_type) {

@@ -43,11 +43,11 @@
                     <x-ui.input label="Jam Selesai" name="time_end" type="time" :value="old('time_end')" />
                 </div>
                 <x-ui.input label="Kelas / Jam Mengajar yang Ditinggalkan" name="missed_classes" :value="old('missed_classes')" required placeholder="Contoh: XI RPL 1 (Jam 1–3), XII TKJ 2 (Jam 5–6)" :error="$errors->first('missed_classes')" />
-                <x-ui.input label="Keterangan / Alasan Lengkap" name="reason" :value="old('reason')" required :error="$errors->first('reason')" />
+                <x-ui.input label="Keterangan / Alasan (opsional)" name="reason" :value="old('reason')" :error="$errors->first('reason')" />
             </div>
 
             <div class="space-y-6">
-                <x-signatory-picker :signatories="$schoolSignatories" />
+                <x-signatory-picker :signatories="$schoolSignatories" :teacher-assignments="$signatoryAssignments" />
 
                 <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                     <h3 class="text-sm font-semibold text-ink">Lampiran Pendukung</h3>

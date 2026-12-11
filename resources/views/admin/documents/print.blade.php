@@ -164,7 +164,9 @@
                 </tr>
                 <tr><td>Waktu</td><td>:</td><td>{{ $dispensation->time_start ?? '-' }}{{ $dispensation->time_end ? ' – '.$dispensation->time_end : '' }}</td></tr>
                 <tr><td>Tempat</td><td>:</td><td>{{ $dispensation->location ?: $dispensation->destination ?: '-' }}</td></tr>
-                <tr><td>Keperluan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                @if(filled($dispensation->reason))
+                    <tr><td>Keperluan</td><td>:</td><td>{{ $dispensation->reason }}</td></tr>
+                @endif
             </tbody>
         </table>
 

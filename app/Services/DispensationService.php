@@ -39,7 +39,7 @@ class DispensationService
                 'permit_direction' => $data['permit_direction'] ?? 'KELUAR',
                 'other_type' => $data['other_type'] ?? null,
                 'title' => $data['title'],
-                'reason' => $data['reason'],
+                'reason' => $data['reason'] ?? null,
                 'date_start' => $data['date_start'],
                 'date_end' => $data['date_end'] ?? null,
                 'time_start' => $data['time_start'] ?? null,
@@ -113,10 +113,17 @@ class DispensationService
                 ->map(fn (string $name): string => mb_strtolower(trim($name)))
                 ->unique()
                 ->values();
+            $isExtracurricularType = mb_strtolower(trim((string) $typeName)) === 'ekstrakurikuler';
 
-            $responsibleTeacherIds = filled($data['responsible_teacher_id'] ?? null)
-                ? collect([(int) $data['responsible_teacher_id']])
-                : TeacherAssignment::query()
+            if ($isExtracurricularType) {
+                $responsibleTeacherIds = TeacherAssignment::activeExtracurricularAssignments(
+                    $data['extracurricular_activity'],
+                    Carbon::parse($data['date_start']),
+                )->pluck('teacher_id')->unique()->values();
+            } elseif (filled($data['responsible_teacher_id'] ?? null)) {
+                $responsibleTeacherIds = collect([(int) $data['responsible_teacher_id']]);
+            } else {
+                $responsibleTeacherIds = TeacherAssignment::query()
                     ->where('assignment_type', TeacherAssignment::TYPE_EXTRACURRICULAR)
                     ->where('is_active', true)
                     ->where(function ($query) use ($candidateNames): void {
@@ -129,6 +136,7 @@ class DispensationService
                     ->whereHas('teacher', fn ($query) => $query->where('is_active', true))
                     ->pluck('teacher_id')
                     ->map(fn ($id): int => (int) $id);
+            }
 
             $isCreatorAssignedMentor = $applicant->isGuru()
                 && $applicant->teacher
@@ -142,9 +150,9 @@ class DispensationService
                 'applicant_user_id' => $applicant->id,
                 'type_id' => $data['type_id'],
                 'letter_kind' => Dispensation::KIND_STUDENT_DISPENSATION,
-                'other_type' => $data['other_type'] ?? null,
+                'other_type' => $data['extracurricular_activity'] ?? $data['other_type'] ?? null,
                 'title' => $data['title'],
-                'reason' => $data['reason'],
+                'reason' => $data['reason'] ?? null,
                 'date_start' => $data['date_start'],
                 'date_end' => $data['date_end'] ?? null,
                 'time_start' => $data['time_start'] ?? null,
@@ -153,7 +161,11 @@ class DispensationService
                 'destination' => $data['destination'] ?? null,
                 'address' => $data['address'] ?? null,
                 'status' => $initialStatus,
-                'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
+                'signature_details' => $this->signatureDetails(
+                    $data['signatory_ids'] ?? [],
+                    $data['signatory_assignment_ids'] ?? [],
+                    $data['date_start'],
+                ),
             ]);
 
             $studentIds = collect($data['student_ids'] ?? []);
@@ -220,7 +232,7 @@ class DispensationService
                 'letter_kind' => Dispensation::KIND_TEACHER_PERMIT,
                 'other_type' => $data['other_type'] ?? null,
                 'title' => $data['title'],
-                'reason' => $data['reason'],
+                'reason' => $data['reason'] ?? null,
                 'date_start' => $data['date_start'],
                 'date_end' => $data['date_end'] ?? null,
                 'time_start' => $data['time_start'] ?? null,
@@ -230,7 +242,11 @@ class DispensationService
                 'address' => $data['address'] ?? null,
                 'missed_classes' => $data['missed_classes'] ?? null,
                 'status' => Dispensation::STATUS_ADMIN_REVIEW,
-                'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
+                'signature_details' => $this->signatureDetails(
+                    $data['signatory_ids'] ?? [],
+                    $data['signatory_assignment_ids'] ?? [],
+                    $data['date_start'],
+                ),
             ]);
 
             if (! empty($data['teacher_id'])) {
@@ -276,7 +292,7 @@ class DispensationService
                 'letter_kind' => Dispensation::KIND_TEACHER_DUTY,
                 'other_type' => $data['other_type'] ?? null,
                 'title' => $data['title'],
-                'reason' => $data['reason'],
+                'reason' => $data['reason'] ?? null,
                 'date_start' => $data['date_start'],
                 'date_end' => $data['date_end'] ?? null,
                 'time_start' => $data['time_start'] ?? null,
@@ -285,7 +301,11 @@ class DispensationService
                 'destination' => $data['destination'] ?? null,
                 'address' => $data['address'] ?? null,
                 'status' => Dispensation::STATUS_ADMIN_REVIEW,
-                'signature_details' => $this->signatureDetails($data['signatory_ids'] ?? []),
+                'signature_details' => $this->signatureDetails(
+                    $data['signatory_ids'] ?? [],
+                    $data['signatory_assignment_ids'] ?? [],
+                    $data['date_start'],
+                ),
             ]);
 
             foreach (array_unique($data['student_ids'] ?? []) as $studentId) {
@@ -337,25 +357,50 @@ class DispensationService
      * @param  array<int, int|string>  $signatoryIds
      * @return array<int, array{position: string, name: string}>
      */
-    private function signatureDetails(array $signatoryIds): array
+    private function signatureDetails(array $signatoryIds, array $assignmentIds = [], ?string $date = null): array
     {
-        if ($signatoryIds === []) {
-            return [];
+        $details = [];
+
+        if ($signatoryIds !== []) {
+            $signatories = SchoolSignatory::query()
+                ->whereIn('id', $signatoryIds)
+                ->get()
+                ->keyBy('id');
+
+            $details = collect($signatoryIds)
+                ->map(fn (int|string $id): ?array => $signatories->has($id)
+                    ? [
+                        'position' => $signatories->get($id)->position,
+                        'name' => $signatories->get($id)->name,
+                    ]
+                    : null)
+                ->filter()
+                ->values()
+                ->all();
         }
 
-        $signatories = SchoolSignatory::query()
-            ->whereIn('id', $signatoryIds)
-            ->get()
-            ->keyBy('id');
+        if ($assignmentIds !== []) {
+            $assignments = TeacherAssignment::activeSignatoryAssignments(
+                $date ? Carbon::parse($date) : today()
+            )->whereIn('id', $assignmentIds);
 
-        return collect($signatoryIds)
-            ->map(fn (int|string $id): ?array => $signatories->has($id)
-                ? [
-                    'position' => $signatories->get($id)->position,
-                    'name' => $signatories->get($id)->name,
-                ]
-                : null)
-            ->filter()
+            foreach ($assignments as $assignment) {
+                $position = match ($assignment->assignment_type) {
+                    TeacherAssignment::TYPE_HOMEROOM => 'Wali Kelas'.($assignment->class ? ' '.$assignment->class->name : ''),
+                    TeacherAssignment::TYPE_DUTY => 'Guru Piket'.($assignment->day_of_week ? ' '.$assignment->day_of_week : ''),
+                    TeacherAssignment::TYPE_EXTRACURRICULAR => 'Pembina Ekstrakurikuler'.($assignment->activity_name ? ' '.$assignment->activity_name : ''),
+                    default => $assignment->teacher->position ?: 'Penugasan Guru',
+                };
+
+                $details[] = [
+                    'position' => $position,
+                    'name' => $assignment->teacher->user->name,
+                ];
+            }
+        }
+
+        return collect($details)
+            ->unique(fn (array $detail): string => mb_strtolower($detail['position'].'|'.$detail['name']))
             ->values()
             ->all();
     }
