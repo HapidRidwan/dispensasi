@@ -133,6 +133,10 @@ class DatabaseSeeder extends Seeder
             ['start_date' => '2026-07-01', 'end_date' => '2027-06-30', 'is_active' => true]
         );
 
+        if (! app()->environment('testing')) {
+            $this->storeInitialCredentials($initialCredentials);
+        }
+
         if (isset($this->command) && ! app()->environment('testing')) {
             $disk = Storage::disk('local');
             $displayedMarker = 'akun-awal-ditampilkan';
@@ -182,10 +186,6 @@ class DatabaseSeeder extends Seeder
         $password = bin2hex(random_bytes(12)).'!'.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
         $user->password = Hash::make($password);
 
-        if (! app()->environment('testing')) {
-            $this->storeInitialCredentials([[$user->username, $password]]);
-        }
-
         $credentials[] = [$user->name, $user->username, $password];
     }
 
@@ -207,6 +207,66 @@ class DatabaseSeeder extends Seeder
      */
     private function loadStoredInitialCredentials(): array
     {
+        $storedCredentials = $this->readStoredInitialCredentials();
+        $names = User::query()
+            ->whereIn('username', array_keys($storedCredentials))
+            ->get(['username', 'name', 'password'])
+            ->keyBy('username');
+
+        $credentials = [];
+        foreach ($storedCredentials as $username => $password) {
+            $user = $names->get($username);
+
+            if ($user && Hash::check($password, $user->password)) {
+                $credentials[] = [$user->name, $username, $password];
+            }
+        }
+
+        return $credentials;
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string, 2: string}>  $credentials
+     */
+    private function storeInitialCredentials(array $credentials): void
+    {
+        $path = 'akun-awal.csv';
+        $disk = Storage::disk('local');
+        $storedCredentials = $this->readStoredInitialCredentials();
+        $users = User::query()
+            ->whereIn('username', array_keys($storedCredentials))
+            ->get(['username', 'password'])
+            ->keyBy('username');
+
+        foreach ($storedCredentials as $username => $password) {
+            $user = $users->get($username);
+
+            if (! $user || ! Hash::check($password, $user->password)) {
+                unset($storedCredentials[$username]);
+            }
+        }
+
+        foreach ($credentials as [, $username, $password]) {
+            $storedCredentials[$username] = $password;
+        }
+
+        $rows = ['username,password'];
+        foreach ($storedCredentials as $username => $password) {
+            $rows[] = $username.','.$password;
+        }
+
+        $stored = $disk->put($path, implode(PHP_EOL, $rows).PHP_EOL);
+
+        if (! $stored) {
+            throw new RuntimeException('Kredensial awal tidak dapat disimpan ke storage/app/private/akun-awal.csv.');
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function readStoredInitialCredentials(): array
+    {
         $disk = Storage::disk('local');
         $path = 'akun-awal.csv';
 
@@ -224,7 +284,7 @@ class DatabaseSeeder extends Seeder
             throw new RuntimeException('Format file kredensial awal tidak valid.');
         }
 
-        $storedCredentials = [];
+        $credentials = [];
         foreach ($lines as $line) {
             if (trim($line) === '') {
                 continue;
@@ -236,41 +296,9 @@ class DatabaseSeeder extends Seeder
                 throw new RuntimeException('Baris pada file kredensial awal tidak valid.');
             }
 
-            $storedCredentials[] = $row;
-        }
-
-        $names = User::query()
-            ->whereIn('username', array_unique(array_column($storedCredentials, 0)))
-            ->pluck('name', 'username');
-
-        $credentials = [];
-        foreach ($storedCredentials as [$username, $password]) {
-            if ($names->has($username)) {
-                $credentials[] = [$names->get($username), $username, $password];
-            }
+            $credentials[$row[0]] = $row[1];
         }
 
         return $credentials;
-    }
-
-    /**
-     * @param  array<int, array{0: string, 1: string}>  $credentials
-     */
-    private function storeInitialCredentials(array $credentials): void
-    {
-        $path = 'akun-awal.csv';
-        $disk = Storage::disk('local');
-        $rows = implode(PHP_EOL, array_map(
-            fn (array $credential): string => implode(',', $credential),
-            $credentials
-        ));
-
-        $stored = $disk->exists($path)
-            ? $disk->append($path, $rows)
-            : $disk->put($path, 'username,password'.PHP_EOL.$rows.PHP_EOL);
-
-        if (! $stored) {
-            throw new RuntimeException('Kredensial awal tidak dapat disimpan ke storage/app/private/akun-awal.csv.');
-        }
     }
 }

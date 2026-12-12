@@ -122,4 +122,54 @@ class DatabaseSeederTest extends TestCase
             Storage::disk('local')->delete('akun-awal-ditampilkan');
         }
     }
+
+    public function test_seeder_replaces_old_passwords_instead_of_appending_duplicate_accounts(): void
+    {
+        Storage::fake('local');
+        $this->app->detectEnvironment(fn (): string => 'local');
+
+        try {
+            $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
+                ->assertExitCode(0);
+
+            $storedCsv = trim(Storage::disk('local')->get('akun-awal.csv'));
+            $credentialLines = array_slice(explode(PHP_EOL, $storedCsv), 1);
+            Storage::disk('local')->put(
+                'akun-awal.csv',
+                $storedCsv.PHP_EOL.implode(PHP_EOL, $credentialLines).PHP_EOL.implode(PHP_EOL, $credentialLines).PHP_EOL
+            );
+
+            $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
+                ->assertExitCode(0);
+
+            $csvRows = array_map(
+                'str_getcsv',
+                array_filter(explode(PHP_EOL, trim(Storage::disk('local')->get('akun-awal.csv'))))
+            );
+            $this->assertCount(36, array_slice($csvRows, 1));
+
+            User::query()->update(['password' => Hash::make('password123')]);
+
+            $this->artisan('db:seed', ['--class' => DatabaseSeeder::class])
+                ->assertExitCode(0);
+
+            $csvRows = array_map(
+                'str_getcsv',
+                array_filter(explode(PHP_EOL, trim(Storage::disk('local')->get('akun-awal.csv'))))
+            );
+            $credentialRows = array_slice($csvRows, 1);
+            $usernames = array_column($credentialRows, 0);
+
+            $this->assertSame(['username', 'password'], $csvRows[0]);
+            $this->assertCount(36, $credentialRows);
+            $this->assertSame(36, count(array_unique($usernames)));
+
+            foreach ($credentialRows as [$username, $password]) {
+                $this->assertTrue(Hash::check($password, User::where('username', $username)->value('password')));
+            }
+        } finally {
+            Storage::disk('local')->delete('akun-awal.csv');
+            Storage::disk('local')->delete('akun-awal-ditampilkan');
+        }
+    }
 }
