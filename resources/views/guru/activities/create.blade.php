@@ -1,6 +1,6 @@
 <x-app-layout>
     @php
-        $activityTypes = \App\Models\DispensationType::where('category', 'ACTIVITY')->where('is_active', true)->get();
+        $activityTypes = $types;
         $otherTypeId = $activityTypes->first(fn ($type) => mb_strtolower(trim($type->name)) === 'lainnya')?->id;
         $isOtherTypeSelected = $otherTypeId && (int) old('type_id') === $otherTypeId;
     @endphp
@@ -10,7 +10,18 @@
             <p class="text-sm text-muted">Pengajuan langsung ke Tata Usaha. Daftar siswa yang ditambahkan dicetak pada lembar terpisah dan otomatis masuk sebagai dispensasi di akun masing-masing siswa.</p>
         </div>
 
-        <form method="POST" action="{{ route('guru.activities.store') }}" enctype="multipart/form-data" class="space-y-6">
+        @if($errors->any())
+            <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                <p class="font-semibold">Surat tugas belum terkirim. Periksa data berikut:</p>
+                <ul class="mt-2 list-inside list-disc space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('guru.activities.store') }}" enctype="multipart/form-data" class="space-y-6" x-data="{ submitting: false }" @submit="submitting = true">
             @csrf
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Data Kegiatan / Perlombaan</h3>
@@ -53,20 +64,20 @@
                 <h3 class="text-sm font-semibold text-ink">Guru Pendamping &amp; Penanggung Jawab</h3>
                 <div class="grid sm:grid-cols-3 gap-4">
                     <x-ui.select label="Penanggung Jawab" name="responsibles[0][teacher_id]" required>
-                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
-                            <option value="{{ $t->id }}" @selected(old('responsibles.0.teacher_id', auth()->user()->teacher?->id) == $t->id)>{{ $t->user->name }}</option>
+                        @foreach($teachers as $teacher)
+                            <option value="{{ $teacher->id }}" @selected(old('responsibles.0.teacher_id', auth()->user()->teacher?->id) == $teacher->id)>{{ $teacher->user->name }}</option>
                         @endforeach
                     </x-ui.select>
                     <x-ui.select label="Pembimbing (opsional)" name="responsibles[1][teacher_id]">
                         <option value="">— Tidak ada —</option>
-                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
-                            <option value="{{ $t->id }}">{{ $t->user->name }}</option>
+                        @foreach($teachers as $teacher)
+                            <option value="{{ $teacher->id }}" @selected(old('responsibles.1.teacher_id') == $teacher->id)>{{ $teacher->user->name }}</option>
                         @endforeach
                     </x-ui.select>
                     <x-ui.select label="Pendamping (opsional)" name="responsibles[2][teacher_id]">
                         <option value="">— Tidak ada —</option>
-                        @foreach(\App\Models\Teacher::with('user')->where('is_active', true)->get() as $t)
-                            <option value="{{ $t->id }}">{{ $t->user->name }}</option>
+                        @foreach($teachers as $teacher)
+                            <option value="{{ $teacher->id }}" @selected(old('responsibles.2.teacher_id') == $teacher->id)>{{ $teacher->user->name }}</option>
                         @endforeach
                     </x-ui.select>
                 </div>
@@ -84,57 +95,18 @@
                 description="Siswa lintas kelas yang dipilih akan masuk ke akun masing-masing dan dicetak pada lampiran surat tugas."
                 :error="$errors->first('student_ids')"
             />
-                <div>
-                    <h3 class="text-sm font-semibold text-ink">Daftar Siswa yang Didampingi (Opsional / Lampiran Terpisah)</h3>
-                    <p class="text-xs text-muted">Jika siswa ditambahkan, nama mereka otomatis masuk ke akun masing-masing sebagai Surat Dispensasi Perorangan dan tercetak pada lembar lampiran Surat Tugas.</p>
-                </div>
-                <x-ui.input label="Cari Siswa" x-model="q" placeholder="Nama atau NIS" />
-                <div class="max-h-48 overflow-y-auto border border-line rounded-lg divide-y divide-line">
-                    <template x-for="s in students.filter(x => !selected.some(y => y.id === x.id) && (x.name.toLowerCase().includes(q.toLowerCase()) || x.nis.includes(q)))" :key="s.id">
-                        <button type="button" @click="selected.push(s)" class="w-full text-left px-4 py-2 text-sm hover:bg-background flex justify-between">
-                            <span x-text="s.name"></span>
-                            <span class="text-muted" x-text="s.nis + ' · ' + (s.class ?? '-')"></span>
-                        </button>
-                    </template>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="text-left text-xs uppercase tracking-wide text-muted border-b border-line">
-                                <th class="py-2 pr-4 font-medium">No</th>
-                                <th class="py-2 pr-4 font-medium">Nama</th>
-                                <th class="py-2 pr-4 font-medium">NIS</th>
-                                <th class="py-2 pr-4 font-medium">Kelas</th>
-                                <th class="py-2 font-medium"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-line">
-                            <template x-for="(s, i) in selected" :key="s.id">
-                                <tr>
-                                    <td class="py-2 pr-4 text-muted" x-text="i + 1"></td>
-                                    <td class="py-2 pr-4 text-ink" x-text="s.name"></td>
-                                    <td class="py-2 pr-4 text-muted" x-text="s.nis"></td>
-                                    <td class="py-2 pr-4 text-muted" x-text="s.class ?? '-'"></td>
-                                    <td class="py-2 text-right">
-                                        <button type="button" @click="selected = selected.filter(x => x.id !== s.id)" class="text-red-600 hover:underline">Hapus</button>
-                                        <input type="hidden" name="student_ids[]" :value="s.id">
-                                    </td>
-                                </tr>
-                            </template>
-                            <tr x-show="selected.length === 0"><td colspan="5" class="py-4 text-muted text-center">Belum ada peserta siswa.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                @error('student_ids')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-            </div>
 
             <div class="bg-surface border border-line rounded-xl p-5 space-y-4">
                 <h3 class="text-sm font-semibold text-ink">Dokumen Pendukung</h3>
                 <x-ui.input label="File (opsional)" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" help="Surat undangan lomba/kegiatan. Maks 5MB." :error="$errors->first('file')" />
             </div>
 
-            <x-ui.button type="submit" class="w-full">Kirim Pengajuan Surat Tugas ke Tata Usaha</x-ui.button>
+            <x-ui.button
+                type="submit"
+                class="w-full"
+                x-bind:disabled="submitting"
+                x-text="submitting ? 'Mengirim pengajuan...' : 'Kirim Pengajuan Surat Tugas ke Tata Usaha'"
+            >Kirim Pengajuan Surat Tugas ke Tata Usaha</x-ui.button>
         </form>
     </div>
 </x-app-layout>

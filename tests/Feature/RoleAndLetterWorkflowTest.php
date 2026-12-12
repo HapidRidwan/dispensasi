@@ -119,6 +119,22 @@ class RoleAndLetterWorkflowTest extends TestCase
             ->get(route('dispensations.download', $dispensation));
         $download->assertDownload();
         $this->assertStringStartsWith('%PDF', $download->getContent());
+
+        foreach (Student::query()->whereNotIn('id', $dispensation->recipients()->pluck('student_id'))->get() as $student) {
+            $dispensation->recipients()->create([
+                'student_id' => $student->id,
+                'status' => 'PENDING',
+            ]);
+        }
+
+        $this->flushSession();
+        $groupDownload = $this->actingAs($mentor->user)
+            ->get(route('dispensations.download', $dispensation));
+        $groupDownload->assertDownload();
+        $groupPdf = $groupDownload->getContent();
+        $this->assertStringStartsWith('%PDF', $groupPdf);
+        $this->assertSame(1, preg_match('/\/MediaBox\s+\[0\.000\s+0\.000\s+595\.\d+\s+841\.\d+\]/', $groupPdf));
+        $this->assertSame(3, preg_match_all('/\/Type\s*\/Page\b/', $groupPdf));
     }
 
     public function test_siswa_can_select_any_teacher_as_mentor_for_non_extracurricular_competition(): void

@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\DispensationType;
 use App\Models\SchoolClass;
 use App\Models\SchoolSignatory;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -52,6 +54,33 @@ class DataImportControllerTest extends TestCase
         ]);
     }
 
+    public function test_admin_imports_teacher_account_and_profile_from_excel(): void
+    {
+        $admin = $this->admin();
+        $upload = $this->xlsxUpload([
+            ['Nama', 'Username', 'Password', 'Email', 'NIP', 'Telepon', 'Jabatan'],
+            ['Guru Impor', 'guru.impor', 'password123', 'guru.impor@sekolah.test', 'NIP-991', '0812345678', 'Pembina'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.data-import.store'), [
+                'dataset' => 'teachers',
+                'file' => $upload,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', '1 baris data berhasil diimpor.');
+
+        $user = User::where('username', 'guru.impor')->firstOrFail();
+        $this->assertSame(User::ROLE_GURU, $user->role);
+        $this->assertTrue(Hash::check('password123', $user->password));
+        $this->assertDatabaseHas('teachers', [
+            'user_id' => $user->id,
+            'nip' => 'NIP-991',
+            'phone' => '0812345678',
+            'position' => 'Pembina',
+        ]);
+    }
+
     public function test_invalid_student_row_rejects_the_whole_import(): void
     {
         $admin = $this->admin();
@@ -89,6 +118,55 @@ class DataImportControllerTest extends TestCase
             ->assertSessionHasErrors(['file' => 'Baris 2: Jurusan harus DKV atau RPL.']);
 
         $this->assertDatabaseMissing('classes', ['name' => 'XII TKJ 2']);
+    }
+
+    public function test_admin_imports_a_class_with_a_supported_major(): void
+    {
+        $admin = $this->admin();
+        $upload = $this->xlsxUpload([
+            ['Nama Kelas', 'Tingkat', 'Jurusan', 'Tahun Ajaran'],
+            ['XII DKV 1', 'XII', 'DKV', '2026/2027'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.data-import.store'), [
+                'dataset' => 'classes',
+                'file' => $upload,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', '1 baris data berhasil diimpor.');
+
+        $this->assertDatabaseHas('classes', [
+            'name' => 'XII DKV 1',
+            'grade' => 'XII',
+            'major' => 'DKV',
+            'academic_year' => '2026/2027',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_admin_can_import_extracurricular_dispensation_type(): void
+    {
+        $admin = $this->admin();
+        $upload = $this->xlsxUpload([
+            ['Nama', 'Kategori', 'Deskripsi'],
+            ['Ekstrakurikuler', 'Kegiatan', 'Pengajuan kegiatan ekstrakurikuler'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.data-import.store'), [
+                'dataset' => 'dispensation-types',
+                'file' => $upload,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', '1 baris data berhasil diimpor.');
+
+        $this->assertDatabaseHas('dispensation_types', [
+            'name' => 'Ekstrakurikuler',
+            'category' => DispensationType::CATEGORY_ACTIVITY,
+            'description' => 'Pengajuan kegiatan ekstrakurikuler',
+            'is_active' => true,
+        ]);
     }
 
     public function test_non_admin_cannot_download_import_template(): void

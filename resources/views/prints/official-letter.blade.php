@@ -1,12 +1,19 @@
 @php
     $pdfMode = $pdfMode ?? false;
-    $signatureDetails = $dispensation->signature_details ?? [];
+    $signatureDetails = collect($dispensation->signature_details ?? []);
+    if ($signatureDetails->isEmpty()) {
+        $signatureDetails = collect([[
+            'position' => 'Kepala Sekolah / Tata Usaha',
+            'name' => '( ...................................... )',
+        ]]);
+    }
     $responsibles = $dispensation->responsibles ?? collect();
     $recipients = $dispensation->recipients ?? collect();
     $docNumber = $document?->document_number ?? $dispensation->document_number ?? 'Belum Bernomor (Draft)';
     $docDate = ($document?->generated_at ?? $dispensation->updated_at ?? now())->locale('id')->translatedFormat('d F Y');
     $isTeacherPermit = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_PERMIT;
     $isTeacherDuty = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_DUTY && ! $forStudent;
+    $hasStudentAppendix = ! $isTeacherPermit && ! $isTeacherDuty && ! $forStudent && $recipients->isNotEmpty();
     $teacherProfile = $dispensation->applicant?->teacher;
 @endphp
 <!DOCTYPE html>
@@ -17,6 +24,7 @@
     <title>{{ $docNumber }} — {{ $dispensation->title }}</title>
     <style>
         * { box-sizing: border-box; }
+        @page { size: A4 portrait; margin: 16mm 18mm; }
         body { background: #e5e7eb; color: #111827; font: 13.5px "Times New Roman", serif; margin: 0; }
         h1, h2, p { margin: 0; }
         .toolbar { background: #fff; border-bottom: 1px solid #d1d5db; display: grid; gap: 14px; margin: 0 auto 24px; max-width: 900px; padding: 16px 20px; }
@@ -31,9 +39,12 @@
         .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .toolbar a, .toolbar button { background: #1d4ed8; border: 0; border-radius: 4px; color: #fff; cursor: pointer; font: 13px Arial, sans-serif; padding: 9px 14px; text-decoration: none; }
         .toolbar a { background: #4b5563; }
-        .paper { background: #fff; margin: 0 auto 24px; max-width: 210mm; min-height: 297mm; padding: 18mm 20mm; box-shadow: 0 3px 16px rgba(0, 0, 0, .08); }
+        .paper { background: #fff; margin: 0 auto 24px; max-width: 210mm; min-height: 297mm; padding: 16mm 18mm; box-shadow: 0 3px 16px rgba(0, 0, 0, .08); }
         .page-break { page-break-before: always; break-before: page; }
-        .letterhead { align-items: center; display: grid; gap: 12px; grid-template-columns: 74px minmax(0, 1fr) 74px; padding-bottom: 10px; text-align: center; }
+        .letterhead { border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; width: 100%; text-align: center; }
+        .letterhead td { vertical-align: middle; }
+        .letterhead-logo-cell { width: 74px; }
+        .letterhead-copy { padding: 0 8px; }
         .letterhead-logo { height: 68px; object-fit: contain; width: 68px; }
         .letterhead-name { font-size: 14px; font-weight: 700; line-height: 1.25; text-transform: uppercase; }
         .letterhead-school { font-size: 17px; font-weight: 700; line-height: 1.25; text-transform: uppercase; }
@@ -56,21 +67,23 @@
         .details-table td:first-child { width: 175px; }
         .details-table td:nth-child(2) { width: 14px; }
         .data-grid { border-collapse: collapse; margin: 10px 0 18px; width: 100%; font-size: 12.5px; }
+        .data-grid thead { display: table-header-group; }
+        .data-grid tr { page-break-inside: avoid; }
         .data-grid th, .data-grid td { border: 1px solid #374151; padding: 6px 8px; text-align: left; vertical-align: top; }
         .data-grid th { background: #f3f4f6; font-weight: 700; }
-        .signatures { break-inside: avoid; display: grid; gap: 22px 30px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 32px; }
-        .signatures-single { justify-items: end; grid-template-columns: 1fr; }
-        .signature { break-inside: avoid; line-height: 1.35; min-height: 110px; text-align: center; min-width: 220px; }
+        .signatures { border-collapse: collapse; break-inside: avoid; margin-top: 32px; table-layout: fixed; width: 100%; }
+        .signatures td { padding: 0 8px; vertical-align: top; width: 50%; }
+        .signature { break-inside: avoid; line-height: 1.35; min-height: 110px; text-align: center; }
+        .signature-single { margin-left: auto; width: 220px; }
         .signature-space { height: 62px; }
         .signature-name { font-weight: 700; text-decoration: underline; }
         @media (max-width: 700px) {
             .toolbar-fields { grid-template-columns: 1fr; }
             .paper { min-height: 0; padding: 20px 16px; }
-            .letterhead { gap: 6px; grid-template-columns: 48px minmax(0, 1fr) 48px; }
+            .letterhead-logo-cell { width: 48px; }
             .letterhead-logo { height: 46px; width: 46px; }
         }
         @media print {
-            @page { size: A4; margin: 16mm 18mm; }
             body { background: #fff; }
             .toolbar { display: none; }
             .paper { margin: 0; max-width: none; min-height: 0; padding: 0; box-shadow: none; }
@@ -123,15 +136,19 @@
     @endunless
 
     <main class="paper">
-        <header class="letterhead">
-            <img class="letterhead-logo" id="left-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
-            <div>
-                <p class="letterhead-name" id="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
-                <p class="letterhead-school" id="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
-                <p class="letterhead-address" id="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
-            </div>
-            <img class="letterhead-logo" id="right-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
-        </header>
+        <table class="letterhead">
+            <tbody>
+                <tr>
+                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="left-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                    <td class="letterhead-copy">
+                        <p class="letterhead-name" id="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
+                        <p class="letterhead-school" id="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
+                        <p class="letterhead-address" id="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                    </td>
+                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="right-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                </tr>
+            </tbody>
+        </table>
         <div class="letterhead-rule"></div>
 
         @if($isTeacherPermit)
@@ -256,7 +273,7 @@
 
             <p class="body-copy indent">Dengan hormat,</p>
             <p class="body-copy indent">
-                Sehubungan dengan pelaksanaan kegiatan / perlombaan <strong>{{ $dispensation->title }}</strong>, bersama ini kami mohon izin dispensasi meninggalkan pembelajaran di kelas bagi peserta didik berikut:
+                Sehubungan dengan pelaksanaan kegiatan / perlombaan <strong>{{ $dispensation->title }}</strong>, bersama ini kami mohon izin dispensasi meninggalkan pembelajaran di kelas bagi peserta didik{{ $hasStudentAppendix ? ' yang tercantum pada lampiran surat ini' : ' berikut' }}:
             </p>
 
             @if($forStudent)
@@ -281,7 +298,7 @@
                         </tr>
                     </tbody>
                 </table>
-            @else
+            @elseif(! $hasStudentAppendix)
                 <table class="data-grid">
                     <thead>
                         <tr>
@@ -337,36 +354,96 @@
             </p>
         @endif
 
-        <section class="signatures {{ count($signatureDetails) <= 1 ? 'signatures-single' : '' }}" aria-label="Tanda tangan">
-            @forelse($signatureDetails as $signatory)
-                <div class="signature">
-                    <p>Sumedang, {{ $docDate }}</p>
-                    <p>{{ $signatory['position'] }}</p>
-                    <div class="signature-space"></div>
-                    <p class="signature-name">{{ $signatory['name'] }}</p>
-                </div>
-            @empty
-                <div class="signature">
-                    <p>Sumedang, {{ $docDate }}</p>
-                    <p>Kepala Sekolah / Tata Usaha</p>
-                    <div class="signature-space"></div>
-                    <p class="signature-name">( ...................................... )</p>
-                </div>
-            @endforelse
-        </section>
+        <table class="signatures" aria-label="Tanda tangan">
+            <tbody>
+                @foreach($signatureDetails->chunk(2) as $signatureRow)
+                    <tr>
+                        @if($signatureDetails->count() === 1)
+                            <td></td>
+                        @endif
+                        @foreach($signatureRow as $signatory)
+                            <td>
+                                <div class="signature {{ $signatureDetails->count() === 1 ? 'signature-single' : '' }}">
+                                    <p>Sumedang, {{ $docDate }}</p>
+                                    <p>{{ $signatory['position'] }}</p>
+                                    <div class="signature-space"></div>
+                                    <p class="signature-name">{{ $signatory['name'] }}</p>
+                                </div>
+                            </td>
+                        @endforeach
+                        @if($signatureDetails->count() > 1 && $signatureRow->count() === 1)
+                            <td></td>
+                        @endif
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     </main>
+
+    @if($hasStudentAppendix)
+        <main class="paper page-break">
+            <table class="letterhead">
+                <tbody>
+                    <tr>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                        <td class="letterhead-copy">
+                            <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
+                            <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
+                            <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                        </td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="letterhead-rule"></div>
+
+            <div class="doc-title">
+                <h2>LAMPIRAN DAFTAR SISWA PESERTA</h2>
+                <p>Nomor surat: {{ $docNumber }}</p>
+                <p>{{ $dispensation->title }}</p>
+            </div>
+
+            <table class="data-grid">
+                <thead>
+                    <tr>
+                        <th style="width: 45px;">No</th>
+                        <th>Nama Lengkap</th>
+                        <th style="width: 120px;">NIS</th>
+                        <th style="width: 140px;">Kelas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($recipients as $index => $recipient)
+                        @php
+                            $recipientClass = $recipient->student?->enrollments->firstWhere('is_active', true)?->class?->name ?? '-';
+                        @endphp
+                        <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $recipient->student?->user?->name ?? '-' }}</td>
+                            <td>{{ $recipient->student?->nis ?? '-' }}</td>
+                            <td>{{ $recipientClass }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </main>
+    @endif
 
     @if($isTeacherDuty && $recipients->isNotEmpty())
         <main class="paper page-break">
-            <header class="letterhead">
-                <img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah">
-                <div>
-                    <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
-                    <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
-                    <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
-                </div>
-                <img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan">
-            </header>
+            <table class="letterhead">
+                <tbody>
+                    <tr>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                        <td class="letterhead-copy">
+                            <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
+                            <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
+                            <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                        </td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                    </tr>
+                </tbody>
+            </table>
             <div class="letterhead-rule"></div>
 
             <div class="doc-title">
@@ -411,23 +488,30 @@
                 </tbody>
             </table>
 
-            <section class="signatures {{ count($signatureDetails) <= 1 ? 'signatures-single' : '' }}">
-                @forelse($signatureDetails as $signatory)
-                    <div class="signature">
-                        <p>Sumedang, {{ $docDate }}</p>
-                        <p>{{ $signatory['position'] }}</p>
-                        <div class="signature-space"></div>
-                        <p class="signature-name">{{ $signatory['name'] }}</p>
-                    </div>
-                @empty
-                    <div class="signature">
-                        <p>Sumedang, {{ $docDate }}</p>
-                        <p>Kepala Sekolah / Tata Usaha</p>
-                        <div class="signature-space"></div>
-                        <p class="signature-name">( ...................................... )</p>
-                    </div>
-                @endforelse
-            </section>
+            <table class="signatures">
+                <tbody>
+                    @foreach($signatureDetails->chunk(2) as $signatureRow)
+                        <tr>
+                            @if($signatureDetails->count() === 1)
+                                <td></td>
+                            @endif
+                            @foreach($signatureRow as $signatory)
+                                <td>
+                                    <div class="signature {{ $signatureDetails->count() === 1 ? 'signature-single' : '' }}">
+                                        <p>Sumedang, {{ $docDate }}</p>
+                                        <p>{{ $signatory['position'] }}</p>
+                                        <div class="signature-space"></div>
+                                        <p class="signature-name">{{ $signatory['name'] }}</p>
+                                    </div>
+                                </td>
+                            @endforeach
+                            @if($signatureDetails->count() > 1 && $signatureRow->count() === 1)
+                                <td></td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </main>
     @endif
 

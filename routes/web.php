@@ -22,7 +22,6 @@ use App\Http\Controllers\Student\NotificationController as StudentNotificationCo
 use App\Http\Controllers\Teacher\DispensationController as TeacherDispensationController;
 use App\Models\Dispensation;
 use App\Models\SchoolSignatory;
-use App\Models\Student;
 use App\Models\TeacherAssignment;
 use Illuminate\Support\Facades\Route;
 
@@ -233,11 +232,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
     Route::post('/teacher-permits', [TeacherDispensationController::class, 'storeTeacherPermit'])->name('teacher-permits.store');
 
     Route::get('/activities', [TeacherDispensationController::class, 'indexActivities'])->name('activities.index');
-    Route::get('/activities/create', fn () => view('guru.activities.create', [
-        'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
-        'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
-        'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
-    ]))->name('activities.create');
+    Route::get('/activities/create', [TeacherDispensationController::class, 'createActivity'])->name('activities.create');
     Route::get('/activities/{dispensation}', [TeacherDispensationController::class, 'showActivity'])->name('activities.show');
     Route::post('/activities', [TeacherDispensationController::class, 'storeActivity'])->name('activities.store');
     Route::get('/notifications', [GuruNotificationController::class, 'index'])->name('notifications.index');

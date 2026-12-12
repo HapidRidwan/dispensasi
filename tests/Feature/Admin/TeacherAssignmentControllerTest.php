@@ -101,6 +101,33 @@ class TeacherAssignmentControllerTest extends TestCase
             ->assertSee('Guru Piket');
     }
 
+    public function test_admin_can_open_the_extracurricular_form_and_assign_a_teacher(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $teacher = Teacher::where('user_id', User::where('email', 'guru@sekolah.test')->value('id'))->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/teacher-assignments')
+            ->assertOk()
+            ->assertSee('Tambah Ekstrakurikuler')
+            ->assertSee('Nama Ekstrakurikuler / Organisasi');
+
+        $this->actingAs($admin)->post('/admin/teacher-assignments', [
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => 'Robotika',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'teacher_id' => $teacher->id,
+            'assignment_type' => TeacherAssignment::TYPE_EXTRACURRICULAR,
+            'activity_name' => 'Robotika',
+            'is_active' => true,
+        ]);
+    }
+
     public function test_admin_can_edit_picket_schedule(): void
     {
         $this->seed();

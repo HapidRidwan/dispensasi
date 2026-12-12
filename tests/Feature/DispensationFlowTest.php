@@ -390,7 +390,7 @@ class DispensationFlowTest extends TestCase
         $otherTeacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
         $otherTeacher = Teacher::where('user_id', $otherTeacherUser->id)->firstOrFail();
 
-        $this->actingAs($guru)->post('/guru/activities', [
+        $response = $this->actingAs($guru)->post('/guru/activities', [
             'type_id' => $type->id,
             'title' => 'Lomba Robotik',
             'reason' => 'Kompetisi',
@@ -400,9 +400,10 @@ class DispensationFlowTest extends TestCase
                 ['teacher_id' => $guru->teacher->id, 'responsibility_type' => 'PENANGGUNG_JAWAB'],
                 ['teacher_id' => $otherTeacher->id, 'responsibility_type' => 'PEMBIMBING'],
             ],
-        ])->assertRedirect();
+        ]);
 
         $d = Dispensation::latest()->firstOrFail();
+        $response->assertRedirect(route('guru.activities.show', $d));
         $this->assertCount(4, $d->recipients);
         $this->assertCount(2, $d->responsibles);
         $this->assertEquals(Dispensation::KIND_TEACHER_DUTY, $d->letter_kind);
@@ -435,6 +436,23 @@ class DispensationFlowTest extends TestCase
             ->assertSee('Dispensasi Kegiatan Siswa')
             ->assertSee($targetStudent->user->name)
             ->assertDontSee('LAMPIRAN DAFTAR SISWA PESERTA');
+    }
+
+    public function test_guru_surat_tugas_form_shows_validation_errors_and_only_current_student_picker(): void
+    {
+        $guru = User::where('email', 'guru@sekolah.test')->firstOrFail();
+
+        $response = $this->actingAs($guru)
+            ->from(route('guru.activities.create'))
+            ->followingRedirects()
+            ->post('/guru/activities', []);
+
+        $response
+            ->assertOk()
+            ->assertSee('Surat tugas belum terkirim')
+            ->assertSee('Jenis Kegiatan')
+            ->assertDontSee('x-model="q"', false)
+            ->assertDontSee('selected.push(s)', false);
     }
 
     public function test_homeroom_teacher_found_via_enrollment(): void

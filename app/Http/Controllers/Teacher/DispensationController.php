@@ -229,11 +229,31 @@ class DispensationController extends Controller
         ]);
     }
 
+    public function createActivity(): View
+    {
+        return view('guru.activities.create', [
+            'types' => DispensationType::query()
+                ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
+            'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
+            'schoolSignatories' => SchoolSignatory::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(),
+            'signatoryAssignments' => TeacherAssignment::activeSignatoryAssignments(),
+            'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
+        ]);
+    }
+
     public function storeActivity(StoreActivityDispensationRequest $request, DispensationService $service): RedirectResponse
     {
-        $service->createActivity($request->user(), $request->validated(), $request->file('file'));
+        $dispensation = $service->createActivity(
+            $request->user(),
+            $request->validated(),
+            $request->file('file'),
+        );
 
-        return back()->with('status', 'Pengajuan Surat Tugas berhasil dikirim ke Tata Usaha.');
+        return redirect()->route('guru.activities.show', $dispensation)
+            ->with('status', 'Pengajuan Surat Tugas berhasil dikirim ke Tata Usaha.');
     }
 
     public function verify(VerifyDispensationRequest $request, Dispensation $dispensation, ApprovalService $approvals): RedirectResponse

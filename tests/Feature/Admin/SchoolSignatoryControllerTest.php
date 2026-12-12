@@ -165,6 +165,7 @@ class SchoolSignatoryControllerTest extends TestCase
         $download = $this->actingAs($admin)->get(route('admin.documents.download', $document));
         $download->assertDownload();
         $this->assertStringStartsWith('%PDF', $download->getContent());
+        $this->assertSame(1, preg_match('/\/MediaBox\s+\[0\.000\s+0\.000\s+595\.\d+\s+841\.\d+\]/', $download->getContent()));
     }
 
     public function test_activity_requires_at_least_one_teacher_responsible(): void

@@ -1,12 +1,22 @@
 <x-app-layout>
     @php($oldTeacherIds = is_array(old('teacher_ids')) ? old('teacher_ids') : [])
-    <div class="max-w-6xl mx-auto space-y-5" data-realtime-refresh="admin-teacher-assignments">
+    <div
+        class="max-w-6xl mx-auto space-y-5"
+        data-realtime-refresh="admin-teacher-assignments"
+        x-data="{ assignmentType: @js(old('assignment_type', 'HOMEROOM')) }"
+    >
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-ink">Penugasan Guru</h2>
-                <p class="text-sm text-muted">Atur wali kelas, jadwal guru piket, dan penugasan lainnya.</p>
+                <p class="text-sm text-muted">Atur wali kelas, jadwal guru piket, dan pembina ekstrakurikuler.</p>
             </div>
-            <x-ui.button onclick="document.getElementById('create-assignment').classList.remove('hidden')">Tambah Penugasan</x-ui.button>
+            <div class="flex flex-wrap gap-2">
+                <x-ui.button
+                    variant="secondary"
+                    @click="assignmentType = 'EXTRACURRICULAR'; document.getElementById('create-assignment').classList.remove('hidden')"
+                >Tambah Ekstrakurikuler</x-ui.button>
+                <x-ui.button @click="assignmentType = 'HOMEROOM'; document.getElementById('create-assignment').classList.remove('hidden')">Tambah Penugasan</x-ui.button>
+            </div>
         </div>
 
         <x-data-search placeholder="Cari guru, kelas, jenis tugas, atau tahun ajaran..." />
@@ -72,7 +82,7 @@
     <x-ui.modal title="Tambah Penugasan" id="create-assignment" class="hidden">
         <form method="POST" action="{{ route('admin.teacher-assignments.store') }}" class="space-y-4">
             @csrf
-            <div x-data="{ assignmentType: @js(old('assignment_type', 'HOMEROOM')) }" class="space-y-4">
+            <div class="space-y-4">
                 <div x-show="assignmentType !== 'DUTY'" x-cloak>
                     <x-ui.select label="Guru" name="teacher_id" x-bind:required="assignmentType !== 'DUTY'" x-bind:disabled="assignmentType === 'DUTY'">
                         <option value="">Pilih guru</option>
