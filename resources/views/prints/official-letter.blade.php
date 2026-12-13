@@ -41,6 +41,8 @@
             'name' => '( ...................................... )',
         ]]);
     }
+    $signatureColumns = $signatureDetails->count() === 3 ? 3 : 2;
+    $signatureRows = $signatureDetails->chunk($signatureColumns);
     $recipients = $dispensation->recipients ?? collect();
     $docNumber = $document?->document_number ?? $dispensation->document_number ?? 'Belum Bernomor (Draft)';
     $docDate = ($document?->generated_at ?? $dispensation->updated_at ?? now())->locale('id')->translatedFormat('d F Y');
@@ -74,12 +76,12 @@
         .page-break { page-break-before: always; break-before: page; }
         .letterhead { border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; width: 100%; text-align: center; }
         .letterhead td { vertical-align: middle; }
-        .letterhead-logo-cell { width: 74px; }
-        .letterhead-copy { padding: 0 8px; }
-        .letterhead-logo { height: 68px; object-fit: contain; width: 68px; }
-        .letterhead-name { font-size: 14px; font-weight: 700; line-height: 1.25; text-transform: uppercase; }
-        .letterhead-school { font-size: 17px; font-weight: 700; line-height: 1.25; text-transform: uppercase; }
-        .letterhead-address { font-size: 10.5px; line-height: 1.3; margin-top: 3px; }
+        .letterhead-logo-cell { width: 14%; }
+        .letterhead-copy { padding: 0 5px; width: 72%; }
+        .letterhead-logo { display: block; height: 62px; margin: 0 auto; object-fit: contain; width: 62px; }
+        .letterhead-name { font-size: 13px; font-weight: 700; line-height: 1.2; text-transform: uppercase; }
+        .letterhead-school { font-size: 16px; font-weight: 700; line-height: 1.2; text-transform: uppercase; }
+        .letterhead-address { font-size: 9.5px; line-height: 1.25; margin-top: 3px; }
         .letterhead-rule { border-bottom: 3px double #111827; height: 5px; margin-bottom: 18px; }
         .doc-title { text-align: center; margin: 12px 0 18px; }
         .doc-title h2 { font-size: 15.5px; font-weight: 700; text-decoration: underline; text-transform: uppercase; letter-spacing: .5px; }
@@ -103,15 +105,18 @@
         .data-grid th, .data-grid td { border: 1px solid #374151; padding: 6px 8px; text-align: left; vertical-align: top; }
         .data-grid th { background: #f3f4f6; font-weight: 700; }
         .signatures { border-collapse: collapse; break-inside: avoid; margin-top: 32px; table-layout: fixed; width: 100%; }
-        .signatures td { padding: 0 8px; vertical-align: top; width: 50%; }
+        .signatures td { padding: 0 8px; vertical-align: top; }
+        .signatures.columns-2 td { width: 50%; }
+        .signatures.columns-3 td { width: 33.333%; }
+        .signatures td.signature-full-width { width: 100%; }
+        .signatures.columns-3 .signature { font-size: 12px; }
         .signature { break-inside: avoid; line-height: 1.35; min-height: 110px; text-align: center; }
-        .signature-single { margin-left: auto; width: 220px; }
+        .signature-single { margin: 0 auto; width: 220px; }
         .signature-space { height: 62px; }
         .signature-name { font-weight: 700; text-decoration: underline; }
         @media (max-width: 700px) {
             .toolbar-fields { grid-template-columns: 1fr; }
             .paper { min-height: 0; padding: 20px 16px; }
-            .letterhead-logo-cell { width: 48px; }
             .letterhead-logo { height: 46px; width: 46px; }
         }
         @media print {
@@ -169,6 +174,7 @@
 
     <main class="paper">
         <table class="letterhead">
+            <colgroup><col style="width: 14%;"><col style="width: 72%;"><col style="width: 14%;"></colgroup>
             <tbody>
                 <tr>
                     <td class="letterhead-logo-cell"><img class="letterhead-logo" id="left-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
@@ -358,16 +364,13 @@
             </p>
         @endif
 
-        <table class="signatures" aria-label="Tanda tangan">
+        <table class="signatures columns-{{ $signatureColumns }}" aria-label="Tanda tangan">
             <tbody>
-                @foreach($signatureDetails->chunk(2) as $signatureRow)
+                @foreach($signatureRows as $signatureRow)
                     <tr>
-                        @if($signatureDetails->count() === 1)
-                            <td></td>
-                        @endif
                         @foreach($signatureRow as $signatory)
-                            <td>
-                                <div class="signature {{ $signatureDetails->count() === 1 ? 'signature-single' : '' }}">
+                            <td @if($signatureRow->count() === 1) class="signature-full-width" colspan="{{ $signatureColumns }}" @endif>
+                                <div class="signature {{ $signatureRow->count() === 1 ? 'signature-single' : '' }}">
                                     <p>Sumedang, {{ $docDate }}</p>
                                     <p>{{ $signatory['position'] }}</p>
                                     <div class="signature-space"></div>
@@ -375,9 +378,6 @@
                                 </div>
                             </td>
                         @endforeach
-                        @if($signatureDetails->count() > 1 && $signatureRow->count() === 1)
-                            <td></td>
-                        @endif
                     </tr>
                 @endforeach
             </tbody>
@@ -387,6 +387,7 @@
     @if($hasStudentAppendix)
         <main class="paper page-break">
             <table class="letterhead">
+                <colgroup><col style="width: 14%;"><col style="width: 72%;"><col style="width: 14%;"></colgroup>
                 <tbody>
                     <tr>
                         <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
@@ -436,6 +437,7 @@
     @if($isTeacherDuty && $recipients->isNotEmpty())
         <main class="paper page-break">
             <table class="letterhead">
+                <colgroup><col style="width: 14%;"><col style="width: 72%;"><col style="width: 14%;"></colgroup>
                 <tbody>
                     <tr>
                         <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
@@ -452,11 +454,11 @@
 
             <div class="doc-title">
                 <h2>LAMPIRAN DAFTAR SISWA PESERTA</h2>
-                <p>Nomor Surat Tugas: {{ $docNumber }}</p>
             </div>
 
             <table class="details-table" style="margin-left: 0; width: 100%;">
                 <tbody>
+                    <tr><td>Nomor Surat Tugas</td><td>:</td><td><strong>{{ $docNumber }}</strong></td></tr>
                     <tr><td>Kegiatan / Lomba</td><td>:</td><td><strong>{{ $dispensation->title }}</strong></td></tr>
                     <tr>
                         <td>Tanggal Pelaksanaan</td><td>:</td>
