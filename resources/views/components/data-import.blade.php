@@ -8,7 +8,7 @@
             <p class="mt-2 text-xs leading-relaxed text-muted">Gunakan template aplikasi. Kolom Excel dipetakan berdasarkan judul kolom, bukan nama tabel database. Data diimpor sebagai satu transaksi; jika ada baris tidak valid, tidak ada data yang disimpan.</p>
         </div>
         <div class="flex flex-col gap-3 sm:flex-row lg:flex-shrink-0">
-            <a href="{{ route('admin.data-import.templates', $dataset) }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium text-primary shadow-sm transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+            <a href="{{ route('admin.data-import.templates', $dataset, false) }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium text-primary shadow-sm transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/>
                 </svg>
@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.data-import.store') }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3 border-t border-blue-100 pt-4 sm:flex-row sm:items-end">
+    <form method="POST" action="{{ route('admin.data-import.store', [], false) }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3 border-t border-blue-100 pt-4 sm:flex-row sm:items-end">
         @csrf
         <input type="hidden" name="dataset" value="{{ $dataset }}">
         <div class="min-w-0 flex-1">

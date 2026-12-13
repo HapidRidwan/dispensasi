@@ -178,15 +178,44 @@ class DataImportControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_import_pages_use_same_origin_urls_for_templates_and_uploads(): void
+    {
+        $admin = $this->admin();
+        $pages = [
+            'students' => '/admin/students',
+            'teachers' => '/admin/teachers',
+            'classes' => '/admin/classes',
+            'school-signatories' => '/admin/school-signatories',
+        ];
+
+        foreach ($pages as $dataset => $path) {
+            $this->actingAs($admin)
+                ->get('https://portal.example'.$path)
+                ->assertOk()
+                ->assertSee('href="/admin/data-import/templates/'.$dataset.'"', false)
+                ->assertSee('action="/admin/data-import"', false)
+                ->assertSee('name="dataset" value="'.$dataset.'"', false);
+        }
+    }
+
     public function test_admin_can_download_dataset_template(): void
     {
         $admin = $this->admin();
+        $templates = [
+            'students' => 'template-siswa.xlsx',
+            'teachers' => 'template-guru.xlsx',
+            'classes' => 'template-kelas.xlsx',
+            'school-signatories' => 'template-penandatangan.xlsx',
+        ];
 
-        $response = $this->actingAs($admin)
-            ->get(route('admin.data-import.templates', 'students'));
+        foreach ($templates as $dataset => $filename) {
+            $response = $this->actingAs($admin)
+                ->get(route('admin.data-import.templates', $dataset));
 
-        $response->assertOk();
-        $response->assertHeader('content-disposition', 'attachment; filename=template-siswa.xlsx');
+            $response->assertOk()
+                ->assertHeader('content-disposition', 'attachment; filename='.$filename);
+            $this->assertStringStartsWith('PK', $response->streamedContent());
+        }
     }
 
     public function test_admin_can_import_and_download_school_signatory_template(): void
