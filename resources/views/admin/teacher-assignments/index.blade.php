@@ -108,7 +108,7 @@
                 <div x-show="assignmentType === 'EXTRACURRICULAR'" x-cloak>
                     <x-ui.input class="mt-4" label="Nama Ekstrakurikuler / Organisasi" name="activity_name" list="extracurricular-activity-options" :value="old('activity_name')" x-bind:required="assignmentType === 'EXTRACURRICULAR'" x-bind:disabled="assignmentType !== 'EXTRACURRICULAR'" placeholder="Contoh: OSIS, Pramuka, PMR, Paskibra, Futsal" />
                     <datalist id="extracurricular-activity-options">
-                        @foreach(\App\Models\DispensationType::where('category', \App\Models\DispensationType::CATEGORY_ACTIVITY)->where('is_active', true)->orderBy('name')->pluck('name') as $activityOption)
+                        @foreach($activityOptions as $activityOption)
                             <option value="{{ $activityOption }}"></option>
                         @endforeach
                     </datalist>

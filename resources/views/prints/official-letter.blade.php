@@ -1,18 +1,49 @@
 @php
     $pdfMode = $pdfMode ?? false;
+    $letterheadName = $letterheadName ?? 'YAYASAN PENDIDIKAN SUMEDANG (YPS)';
+    $letterheadSchool = $letterheadSchool ?? 'SMK INFORMATIKA SUMEDANG';
+    $letterheadAddress = $letterheadAddress ?? 'Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757';
+    $leftLogo = $leftLogo ?? ($pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png'));
+    $rightLogo = $rightLogo ?? ($pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png'));
+    $isTeacherPermit = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_PERMIT;
+    $isTeacherDuty = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_DUTY && ! $forStudent;
+    $responsibles = $dispensation->responsibles ?? collect();
     $signatureDetails = collect($dispensation->signature_details ?? []);
+    if ($isTeacherDuty) {
+        $responsibilityLabels = [
+            'PENANGGUNG_JAWAB' => 'Penanggung Jawab',
+            'PEMBIMBING' => 'Pembimbing',
+            'PENDAMPING' => 'Pendamping',
+        ];
+        $responsibleSignatures = $responsibles
+            ->map(fn ($responsible) => [
+                'position' => $responsibilityLabels[$responsible->responsibility_type]
+                    ?? ucwords(str_replace('_', ' ', mb_strtolower($responsible->responsibility_type))),
+                'name' => $responsible->teacher?->user?->name,
+            ])
+            ->filter(fn (array $signatory) => filled($signatory['name']));
+
+        if ($responsibleSignatures->isEmpty() && filled($dispensation->applicant?->name)) {
+            $responsibleSignatures->push([
+                'position' => 'Pendamping',
+                'name' => $dispensation->applicant->name,
+            ]);
+        }
+
+        $signatureDetails = $signatureDetails->concat($responsibleSignatures);
+    }
+    $signatureDetails = $signatureDetails
+        ->unique(fn (array $signatory) => mb_strtolower($signatory['position'].'|'.$signatory['name']))
+        ->values();
     if ($signatureDetails->isEmpty()) {
         $signatureDetails = collect([[
             'position' => 'Kepala Sekolah / Tata Usaha',
             'name' => '( ...................................... )',
         ]]);
     }
-    $responsibles = $dispensation->responsibles ?? collect();
     $recipients = $dispensation->recipients ?? collect();
     $docNumber = $document?->document_number ?? $dispensation->document_number ?? 'Belum Bernomor (Draft)';
     $docDate = ($document?->generated_at ?? $dispensation->updated_at ?? now())->locale('id')->translatedFormat('d F Y');
-    $isTeacherPermit = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_PERMIT;
-    $isTeacherDuty = $dispensation->letter_kind === \App\Models\Dispensation::KIND_TEACHER_DUTY && ! $forStudent;
     $hasStudentAppendix = ! $isTeacherPermit && ! $isTeacherDuty && ! $forStudent && $recipients->isNotEmpty();
     $teacherProfile = $dispensation->applicant?->teacher;
 @endphp
@@ -96,7 +127,8 @@
 </head>
 <body>
     @unless($pdfMode)
-    <section class="toolbar" aria-label="Pengaturan cetak surat">
+    <form class="toolbar" aria-label="Pengaturan cetak surat" method="POST" action="{{ route('dispensations.download', $dispensation) }}" enctype="multipart/form-data">
+        @csrf
         <div class="toolbar-heading">
             <div>
                 <h1 class="toolbar-title">Pratinjau &amp; Cetak {{ $forStudent ? 'Surat Dispensasi Siswa' : $dispensation->letterKindLabel() }}</h1>
@@ -104,48 +136,48 @@
             </div>
             <div class="toolbar-actions">
                 <a href="{{ $backUrl }}">Kembali</a>
-                <a href="{{ route('dispensations.download', $dispensation) }}">Unduh PDF</a>
+                <button type="submit">Unduh PDF</button>
                 <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
             </div>
         </div>
         <div class="toolbar-fields">
             <label class="field">
                 <span class="field-label">Logo kiri (default icon.png)</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp" data-logo-input="left-logo">
+                <input type="file" name="left_logo" accept="image/png,image/jpeg,image/webp" data-logo-input="left-logo">
                 <span class="field-error" data-logo-error="left-logo" role="status"></span>
             </label>
             <label class="field">
                 <span class="field-label">Logo kanan (default yayasan.png)</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp" data-logo-input="right-logo">
+                <input type="file" name="right_logo" accept="image/png,image/jpeg,image/webp" data-logo-input="right-logo">
                 <span class="field-error" data-logo-error="right-logo" role="status"></span>
             </label>
             <label class="field">
                 <span class="field-label">Nama Yayasan</span>
-                <input type="text" value="YAYASAN PENDIDIKAN SUMEDANG (YPS)" data-letterhead-input="letterhead-name">
+                <input type="text" name="letterhead_name" value="{{ $letterheadName }}" maxlength="255" data-letterhead-input="letterhead-name">
             </label>
             <label class="field">
                 <span class="field-label">Nama Sekolah</span>
-                <input type="text" value="SMK INFORMATIKA SUMEDANG" data-letterhead-input="letterhead-school">
+                <input type="text" name="letterhead_school" value="{{ $letterheadSchool }}" maxlength="255" data-letterhead-input="letterhead-school">
             </label>
             <label class="field" style="grid-column: 1 / -1;">
                 <span class="field-label">Alamat &amp; Kontak Sekolah</span>
-                <input type="text" value="Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757" data-letterhead-input="letterhead-address">
+                <input type="text" name="letterhead_address" value="{{ $letterheadAddress }}" maxlength="500" data-letterhead-input="letterhead-address">
             </label>
         </div>
-    </section>
+    </form>
     @endunless
 
     <main class="paper">
         <table class="letterhead">
             <tbody>
                 <tr>
-                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="left-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="left-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
                     <td class="letterhead-copy">
-                        <p class="letterhead-name" id="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
-                        <p class="letterhead-school" id="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
-                        <p class="letterhead-address" id="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                        <p class="letterhead-name" id="letterhead-name" data-letterhead-field="letterhead-name">{{ $letterheadName }}</p>
+                        <p class="letterhead-school" id="letterhead-school" data-letterhead-field="letterhead-school">{{ $letterheadSchool }}</p>
+                        <p class="letterhead-address" id="letterhead-address" data-letterhead-field="letterhead-address">{{ $letterheadAddress }}</p>
                     </td>
-                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="right-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                    <td class="letterhead-logo-cell"><img class="letterhead-logo" id="right-logo" data-letterhead-logo="right-logo" src="{{ $rightLogo }}" alt="Logo yayasan"></td>
                 </tr>
             </tbody>
         </table>
@@ -204,34 +236,6 @@
             <p class="body-copy indent">
                 Kepala SMK Informatika Sumedang dengan ini menugaskan kepada Bapak/Ibu Guru berikut untuk melaksanakan pendampingan / pengantaran peserta didik pada kegiatan <strong>{{ $dispensation->title }}</strong> ({{ $dispensation->other_type ?: $dispensation->type?->name }}):
             </p>
-
-            <table class="data-grid">
-                <thead>
-                    <tr>
-                        <th style="width: 40px;">No</th>
-                        <th>Nama Guru</th>
-                        <th style="width: 140px;">NIP</th>
-                        <th style="width: 170px;">Peran Tugas</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($responsibles as $index => $responsible)
-                        <tr>
-                            <td>{{ $index + 1 }}</td>
-                            <td>{{ $responsible->teacher?->user?->name ?? '-' }}</td>
-                            <td>{{ $responsible->teacher?->nip ?: '-' }}</td>
-                            <td>{{ str_replace('_', ' ', $responsible->responsibility_type) }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td>1</td>
-                            <td>{{ $dispensation->applicant?->name ?? '-' }}</td>
-                            <td>{{ $teacherProfile?->nip ?: '-' }}</td>
-                            <td>Pendamping</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
 
             <table class="details-table">
                 <tbody>
@@ -385,13 +389,13 @@
             <table class="letterhead">
                 <tbody>
                     <tr>
-                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
                         <td class="letterhead-copy">
-                            <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
-                            <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
-                            <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                            <p class="letterhead-name" data-letterhead-field="letterhead-name">{{ $letterheadName }}</p>
+                            <p class="letterhead-school" data-letterhead-field="letterhead-school">{{ $letterheadSchool }}</p>
+                            <p class="letterhead-address" data-letterhead-field="letterhead-address">{{ $letterheadAddress }}</p>
                         </td>
-                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="right-logo" src="{{ $rightLogo }}" alt="Logo yayasan"></td>
                     </tr>
                 </tbody>
             </table>
@@ -434,13 +438,13 @@
             <table class="letterhead">
                 <tbody>
                     <tr>
-                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/icon.png') : asset('images/icon/icon.png') }}" alt="Logo sekolah"></td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="left-logo" src="{{ $leftLogo }}" alt="Logo sekolah"></td>
                         <td class="letterhead-copy">
-                            <p class="letterhead-name">YAYASAN PENDIDIKAN SUMEDANG (YPS)</p>
-                            <p class="letterhead-school">SMK INFORMATIKA SUMEDANG</p>
-                            <p class="letterhead-address">Jalan Angkrek Situ No. 19 Sumedang 45323 · Telp. (0261) 202757</p>
+                            <p class="letterhead-name" data-letterhead-field="letterhead-name">{{ $letterheadName }}</p>
+                            <p class="letterhead-school" data-letterhead-field="letterhead-school">{{ $letterheadSchool }}</p>
+                            <p class="letterhead-address" data-letterhead-field="letterhead-address">{{ $letterheadAddress }}</p>
                         </td>
-                        <td class="letterhead-logo-cell"><img class="letterhead-logo" src="{{ $pdfMode ? public_path('images/icon/yayasan.png') : asset('images/icon/yayasan.png') }}" alt="Logo yayasan"></td>
+                        <td class="letterhead-logo-cell"><img class="letterhead-logo" data-letterhead-logo="right-logo" src="{{ $rightLogo }}" alt="Logo yayasan"></td>
                     </tr>
                 </tbody>
             </table>
@@ -488,47 +492,22 @@
                 </tbody>
             </table>
 
-            <table class="signatures">
-                <tbody>
-                    @foreach($signatureDetails->chunk(2) as $signatureRow)
-                        <tr>
-                            @if($signatureDetails->count() === 1)
-                                <td></td>
-                            @endif
-                            @foreach($signatureRow as $signatory)
-                                <td>
-                                    <div class="signature {{ $signatureDetails->count() === 1 ? 'signature-single' : '' }}">
-                                        <p>Sumedang, {{ $docDate }}</p>
-                                        <p>{{ $signatory['position'] }}</p>
-                                        <div class="signature-space"></div>
-                                        <p class="signature-name">{{ $signatory['name'] }}</p>
-                                    </div>
-                                </td>
-                            @endforeach
-                            @if($signatureDetails->count() > 1 && $signatureRow->count() === 1)
-                                <td></td>
-                            @endif
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
         </main>
     @endif
 
     <script>
         document.querySelectorAll('[data-letterhead-input]').forEach((input) => {
             input.addEventListener('input', () => {
-                const target = document.getElementById(input.dataset.letterheadInput);
-                if (target) {
-                    target.textContent = input.value.trim();
-                }
+                document.querySelectorAll(`[data-letterhead-field="${input.dataset.letterheadInput}"]`)
+                    .forEach((field) => {
+                        field.textContent = input.value.trim();
+                    });
             });
         });
 
         document.querySelectorAll('[data-logo-input]').forEach((input) => {
             input.addEventListener('change', () => {
                 const targetId = input.dataset.logoInput;
-                const image = document.getElementById(targetId);
                 const error = document.querySelector(`[data-logo-error="${targetId}"]`);
                 const file = input.files[0];
 
@@ -537,9 +516,13 @@
                 }
 
                 if (!file) {
-                    image.src = targetId === 'right-logo'
+                    const defaultLogo = targetId === 'right-logo'
                         ? @json(asset('images/icon/yayasan.png'))
                         : @json(asset('images/icon/icon.png'));
+                    document.querySelectorAll(`[data-letterhead-logo="${targetId}"]`)
+                        .forEach((logo) => {
+                            logo.src = defaultLogo;
+                        });
                     return;
                 }
 
@@ -553,7 +536,10 @@
 
                 const reader = new FileReader();
                 reader.addEventListener('load', () => {
-                    image.src = reader.result;
+                    document.querySelectorAll(`[data-letterhead-logo="${targetId}"]`)
+                        .forEach((logo) => {
+                            logo.src = reader.result;
+                        });
                 });
                 reader.readAsDataURL(file);
             });

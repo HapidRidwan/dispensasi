@@ -11,6 +11,7 @@ use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class DispensationFlowTest extends TestCase
@@ -318,6 +319,43 @@ class DispensationFlowTest extends TestCase
         $this->actingAs($studentUser)->get('/siswa/dashboard')->assertOk()->assertSee('Dispensasi Lomba Khusus');
     }
 
+    public function test_admin_can_add_an_extracurricular_subtype_and_students_can_select_it(): void
+    {
+        $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
+        $admin->update(['two_factor_secret' => 'test-secret', 'two_factor_confirmed_at' => now()]);
+        $student = User::where('email', 'siswa@sekolah.test')->firstOrFail();
+        $extracurricularType = DispensationType::query()
+            ->where('category', DispensationType::CATEGORY_ACTIVITY)
+            ->whereNull('parent_id')
+            ->whereRaw('LOWER(name) = ?', ['ekstrakurikuler'])
+            ->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.dispensation-types.store'), [
+            'name' => 'Robotik',
+            'category' => DispensationType::CATEGORY_ACTIVITY,
+            'parent_id' => $extracurricularType->id,
+        ])->assertRedirect();
+
+        $subtype = DispensationType::where('name', 'Robotik')->firstOrFail();
+        $this->assertDatabaseHas('dispensation_types', [
+            'name' => 'Robotik',
+            'category' => DispensationType::CATEGORY_ACTIVITY,
+            'parent_id' => $extracurricularType->id,
+        ]);
+
+        $this->actingAs($admin)->put(route('admin.dispensation-types.update', $subtype), [
+            'name' => 'Robotik',
+            'category' => DispensationType::CATEGORY_STUDENT,
+        ])->assertSessionHasErrors('parent_id');
+
+        $this->assertSame(DispensationType::CATEGORY_ACTIVITY, $subtype->fresh()->category);
+
+        $this->actingAs($student)
+            ->get(route('siswa.student-dispensations.create'))
+            ->assertOk()
+            ->assertSee('Robotik');
+    }
+
     public function test_admin_cannot_create_a_student_dispensation_with_a_personal_permit_type(): void
     {
         $admin = User::where('email', 'admin@sekolah.test')->firstOrFail();
@@ -389,6 +427,11 @@ class DispensationFlowTest extends TestCase
         $students = Student::limit(4)->pluck('id')->all();
         $otherTeacherUser = User::where('email', 'guru2@sekolah.test')->firstOrFail();
         $otherTeacher = Teacher::where('user_id', $otherTeacherUser->id)->firstOrFail();
+        $additionalSignatory = SchoolSignatory::create([
+            'position' => 'Wakil Kepala Sekolah',
+            'name' => 'Dewi Lestari',
+            'is_active' => true,
+        ]);
 
         $response = $this->actingAs($guru)->post('/guru/activities', [
             'type_id' => $type->id,
@@ -396,6 +439,7 @@ class DispensationFlowTest extends TestCase
             'reason' => 'Kompetisi',
             'date_start' => now()->toDateString(),
             'student_ids' => $students,
+            'signatory_ids' => [$additionalSignatory->id],
             'responsibles' => [
                 ['teacher_id' => $guru->teacher->id, 'responsibility_type' => 'PENANGGUNG_JAWAB'],
                 ['teacher_id' => $otherTeacher->id, 'responsibility_type' => 'PEMBIMBING'],
@@ -426,7 +470,34 @@ class DispensationFlowTest extends TestCase
         $this->actingAs($guru)->get(route('dispensations.print', $d))
             ->assertOk()
             ->assertSee('SURAT TUGAS')
-            ->assertSee('LAMPIRAN DAFTAR SISWA PESERTA');
+            ->assertSee('LAMPIRAN DAFTAR SISWA PESERTA')
+            ->assertSee('Penanggung Jawab')
+            ->assertSee('Pembimbing')
+            ->assertSee($guru->name)
+            ->assertSee($otherTeacherUser->name)
+            ->assertSee('Dewi Lestari')
+            ->assertDontSee('Peran Tugas');
+
+        $onePixelPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c8AAAAASUVORK5CYII=');
+        $download = $this->actingAs($guru)->post(route('dispensations.download', $d), [
+            'left_logo' => UploadedFile::fake()->createWithContent('school.png', $onePixelPng),
+            'letterhead_name' => 'YAYASAN UJI',
+            'letterhead_school' => 'SMK UJI',
+            'letterhead_address' => 'Alamat sekolah uji',
+        ]);
+        $download->assertDownload();
+        $this->assertStringStartsWith('%PDF', $download->getContent());
+        $this->assertSame(1, preg_match('/\/MediaBox\s+\[0\.000\s+0\.000\s+595\.\d+\s+841\.\d+\]/', $download->getContent()));
+
+        $this->actingAs($guru)
+            ->from(route('dispensations.print', $d))
+            ->post(route('dispensations.download', $d), [
+                'left_logo' => UploadedFile::fake()->create('invalid.txt', 10, 'text/plain'),
+                'letterhead_name' => 'YAYASAN UJI',
+                'letterhead_school' => 'SMK UJI',
+                'letterhead_address' => 'Alamat sekolah uji',
+            ])
+            ->assertSessionHasErrors('left_logo');
 
         // Cetak oleh salah satu Siswa: tampil sebagai Surat Dispensasi Perorangan siswa tersebut
         $targetStudent = Student::where('nis', '12004')->firstOrFail();

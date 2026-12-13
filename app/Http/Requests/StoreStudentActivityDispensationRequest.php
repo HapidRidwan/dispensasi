@@ -27,12 +27,13 @@ class StoreStudentActivityDispensationRequest extends FormRequest
         $isOtherType = DispensationType::query()
             ->whereKey($this->integer('type_id'))
             ->where('category', DispensationType::CATEGORY_ACTIVITY)
+            ->whereNull('parent_id')
             ->whereRaw('LOWER(name) = ?', ['lainnya'])
             ->where('is_active', true)
             ->exists();
 
         $rules = [
-            'type_id' => ['required', Rule::exists('dispensation_types', 'id')->where('category', DispensationType::CATEGORY_ACTIVITY)->where('is_active', true)],
+            'type_id' => ['required', Rule::exists('dispensation_types', 'id')->where('category', DispensationType::CATEGORY_ACTIVITY)->whereNull('parent_id')->where('is_active', true)],
             'other_type' => [$isOtherType ? 'required' : 'nullable', 'string', 'max:100'],
             'title' => ['required', 'string', 'max:255'],
             'reason' => ['nullable', 'string'],
@@ -126,6 +127,7 @@ class StoreStudentActivityDispensationRequest extends FormRequest
             $activityType = DispensationType::query()
                 ->whereKey($this->integer('type_id'))
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
                 ->first();
 
@@ -163,6 +165,7 @@ class StoreStudentActivityDispensationRequest extends FormRequest
         return DispensationType::query()
             ->whereKey($this->integer('type_id'))
             ->where('category', DispensationType::CATEGORY_ACTIVITY)
+            ->whereNull('parent_id')
             ->whereRaw('LOWER(TRIM(name)) = ?', ['ekstrakurikuler'])
             ->where('is_active', true)
             ->exists();

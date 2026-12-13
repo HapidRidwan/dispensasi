@@ -177,7 +177,9 @@ class DispensationController extends Controller
         return view('guru.dispensations.create-activity', [
             'types' => DispensationType::query()
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
+                ->with(['children' => fn ($query) => $query->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
@@ -234,7 +236,9 @@ class DispensationController extends Controller
         return view('guru.activities.create', [
             'types' => DispensationType::query()
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
+                ->with(['children' => fn ($query) => $query->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),

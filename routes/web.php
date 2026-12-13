@@ -50,7 +50,7 @@ Route::middleware([
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
     Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
     Route::get('/dispensations/{dispensation}/print', [StudentDispensationController::class, 'print'])->name('dispensations.print');
-    Route::get('/dispensations/{dispensation}/download', [StudentDispensationController::class, 'download'])->name('dispensations.download');
+    Route::match(['get', 'post'], '/dispensations/{dispensation}/download', [StudentDispensationController::class, 'download'])->name('dispensations.download');
 });
 
 Route::middleware(['auth', 'role:admin', 'require-admin-2fa'])->prefix('admin')->name('admin.')->group(function () {

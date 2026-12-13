@@ -52,7 +52,9 @@ class DispensationController extends Controller
         return view('admin.dispensations.create', [
             'types' => DispensationType::query()
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
+                ->with(['children' => fn ($query) => $query->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
@@ -110,7 +112,9 @@ class DispensationController extends Controller
         return view('admin.dispensations.create-activity', [
             'types' => DispensationType::query()
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
+                ->with(['children' => fn ($query) => $query->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),

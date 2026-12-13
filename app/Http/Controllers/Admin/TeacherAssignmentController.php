@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DispensationType;
 use App\Models\SchoolClass;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
@@ -38,6 +39,11 @@ class TeacherAssignmentController extends Controller
             'assignments' => $assignments,
             'teachers' => Teacher::query()->with('user')->where('is_active', true)->orderBy('id')->get(),
             'classes' => SchoolClass::query()->where('is_active', true)->orderBy('name')->get(),
+            'activityOptions' => DispensationType::query()
+                ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->pluck('name'),
         ]);
     }
 

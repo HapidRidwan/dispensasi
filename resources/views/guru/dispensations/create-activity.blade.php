@@ -4,7 +4,14 @@
         $isOtherTypeSelected = $otherTypeId && (int) old('type_id') === $otherTypeId;
         $extracurricularTypeId = $types->first(fn ($type) => mb_strtolower(trim($type->name)) === 'ekstrakurikuler')?->id;
         $isExtracurricularSelected = $extracurricularTypeId && (int) old('type_id') === $extracurricularTypeId;
-        $extracurricularNames = $extracurricularAssignments->pluck('activity_name')->filter()->unique()->sort()->values();
+        $extracurricularType = $types->first(fn ($type) => mb_strtolower(trim($type->name)) === 'ekstrakurikuler');
+        $extracurricularNames = collect($extracurricularType?->children ?? [])
+            ->pluck('name')
+            ->merge($extracurricularAssignments->pluck('activity_name'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
         $currentTeacherId = auth()->user()->teacher?->id;
     @endphp
     <div class="max-w-4xl mx-auto space-y-6">

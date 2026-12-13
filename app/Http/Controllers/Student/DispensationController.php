@@ -16,6 +16,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -60,7 +61,9 @@ class DispensationController extends Controller
         return view('siswa.dispensations.create-activity', [
             'types' => DispensationType::query()
                 ->where('category', DispensationType::CATEGORY_ACTIVITY)
+                ->whereNull('parent_id')
                 ->where('is_active', true)
+                ->with(['children' => fn ($query) => $query->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'students' => Student::query()->with(['user', 'enrollments.class'])->where('is_active', true)->orderBy('nis')->get(),
@@ -149,10 +152,39 @@ class DispensationController extends Controller
         $isStudentPermit = $dispensation->isStudentPermit();
         $filename = Str::slug($dispensation->document_number ?: $dispensation->title).'.pdf';
 
+        if ($request->isMethod('post')) {
+            abort_unless(! $isStudentPermit, 405);
+
+            $data = $request->validate([
+                'left_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+                'right_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+                'letterhead_name' => ['required', 'string', 'max:255'],
+                'letterhead_school' => ['required', 'string', 'max:255'],
+                'letterhead_address' => ['required', 'string', 'max:500'],
+            ]);
+
+            $printView->with([
+                'letterheadName' => $data['letterhead_name'],
+                'letterheadSchool' => $data['letterhead_school'],
+                'letterheadAddress' => $data['letterhead_address'],
+                'leftLogo' => $this->logoSource($request->file('left_logo'), public_path('images/icon/icon.png')),
+                'rightLogo' => $this->logoSource($request->file('right_logo'), public_path('images/icon/yayasan.png')),
+            ]);
+        }
+
         return Pdf::loadHTML($printView->with('pdfMode', true)->render())
             ->setOption('chroot', public_path())
             ->setPaper($isStudentPermit ? 'a5' : 'a4')
             ->download($filename);
+    }
+
+    private function logoSource(?UploadedFile $file, string $fallback): string
+    {
+        if ($file === null) {
+            return $fallback;
+        }
+
+        return 'data:'.$file->getMimeType().';base64,'.base64_encode($file->getContent());
     }
 
     public function store(StoreStudentDispensationRequest $request, DispensationService $service): RedirectResponse

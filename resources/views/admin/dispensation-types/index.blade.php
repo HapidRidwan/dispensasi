@@ -20,6 +20,7 @@
                     <thead>
                         <tr class="text-left text-xs uppercase tracking-wide text-muted border-b border-line">
                             <th class="px-5 py-3 font-medium">Nama</th>
+                            <th class="px-5 py-3 font-medium">Jenis Induk</th>
                             <th class="px-5 py-3 font-medium">Kategori</th>
                             <th class="px-5 py-3 font-medium">Status</th>
                             <th class="px-5 py-3 font-medium text-right">Aksi</th>
@@ -29,6 +30,7 @@
                         @forelse($types as $type)
                             <tr>
                                 <td class="px-5 py-3 text-ink">{{ $type->name }}</td>
+                                <td class="px-5 py-3 text-muted">{{ $type->parent?->name ?? '—' }}</td>
                                 <td class="px-5 py-3 text-muted">{{ $type->categoryLabel() }}</td>
                                 <td class="px-5 py-3">
                                     <form method="POST" action="{{ route('admin.dispensation-types.toggle-active', $type) }}">
@@ -41,7 +43,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4"><x-ui.empty-state title="Belum ada jenis dispensasi" /></td></tr>
+                            <tr><td colspan="5"><x-ui.empty-state title="Belum ada jenis dispensasi" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -51,14 +53,23 @@
     </div>
 
     <x-ui.modal title="Tambah Jenis Dispensasi" id="create-type" class="{{ $errors->any() ? '' : 'hidden' }}">
-        <form method="POST" action="{{ route('admin.dispensation-types.store') }}" class="space-y-4">
+        <form method="POST" action="{{ route('admin.dispensation-types.store') }}" class="space-y-4" x-data="{ category: @js(old('category', 'STUDENT')) }">
             @csrf
             <x-ui.input label="Nama" name="name" :value="old('name')" required :error="$errors->first('name')" />
-            <x-ui.select label="Kategori" name="category" required :error="$errors->first('category')">
+            <x-ui.select label="Kategori" name="category" required x-model="category" :error="$errors->first('category')">
                 <option value="STUDENT" @selected(old('category', 'STUDENT') === 'STUDENT')>Izin Siswa</option>
                 <option value="ACTIVITY" @selected(old('category') === 'ACTIVITY')>Dispensasi / Kegiatan</option>
                 <option value="TEACHER" @selected(old('category') === 'TEACHER')>Dispensasi Guru</option>
             </x-ui.select>
+            <div x-show="category === 'ACTIVITY'" x-cloak>
+                <x-ui.select label="Jenis Induk (opsional)" name="parent_id" :error="$errors->first('parent_id')">
+                    <option value="">Jenis utama</option>
+                    @foreach($activityParents as $parent)
+                        <option value="{{ $parent->id }}" @selected(old('parent_id') == $parent->id)>{{ $parent->name }}</option>
+                    @endforeach
+                </x-ui.select>
+                <p class="mt-1 text-xs text-muted">Pilih “Ekstrakurikuler” untuk menambahkan nama ekskul sebagai subjenis.</p>
+            </div>
             <x-ui.input label="Deskripsi" name="description" :value="old('description')" :error="$errors->first('description')" />
             <div class="flex justify-end gap-3">
                 <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-type').classList.add('hidden')">Batal</x-ui.button>
@@ -69,14 +80,24 @@
 
     @foreach($types as $type)
         <x-ui.modal title="Edit Jenis — {{ $type->name }}" id="edit-type-{{ $type->id }}" class="hidden">
-            <form method="POST" action="{{ route('admin.dispensation-types.update', $type) }}" class="space-y-4">
+            <form method="POST" action="{{ route('admin.dispensation-types.update', $type) }}" class="space-y-4" x-data="{ category: @js($type->category) }">
                 @csrf @method('PUT')
                 <x-ui.input label="Nama" name="name" :value="$type->name" required :error="$errors->first('name')" />
-                <x-ui.select label="Kategori" name="category" required>
+                <x-ui.select label="Kategori" name="category" required x-model="category">
                     <option value="STUDENT" @selected($type->category === 'STUDENT')>Izin Siswa</option>
                     <option value="ACTIVITY" @selected($type->category === 'ACTIVITY')>Dispensasi / Kegiatan</option>
                     <option value="TEACHER" @selected($type->category === 'TEACHER')>Dispensasi Guru</option>
                 </x-ui.select>
+                <div x-show="category === 'ACTIVITY'" x-cloak>
+                    <x-ui.select label="Jenis Induk (opsional)" name="parent_id" :error="$errors->first('parent_id')">
+                        <option value="">Jenis utama</option>
+                        @foreach($activityParents as $parent)
+                            @if($parent->id !== $type->id)
+                                <option value="{{ $parent->id }}" @selected($type->parent_id == $parent->id)>{{ $parent->name }}</option>
+                            @endif
+                        @endforeach
+                    </x-ui.select>
+                </div>
                 <x-ui.input label="Deskripsi" name="description" :value="$type->description" />
                 <div class="flex justify-end gap-3">
                     <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-type-{{ $type->id }}').classList.add('hidden')">Batal</x-ui.button>

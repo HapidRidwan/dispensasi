@@ -16,7 +16,14 @@
             ->values();
         $selectedStudents = $studentItems->whereIn('id', array_map('intval', (array) old('student_ids', [])))->values();
         $classOptions = $studentItems->pluck('class')->unique()->sort()->values();
-        $extracurricularNames = $extracurricularAssignments->pluck('activity_name')->filter()->unique()->sort()->values();
+        $extracurricularType = $types->first(fn ($type) => mb_strtolower(trim($type->name)) === 'ekstrakurikuler');
+        $extracurricularNames = collect($extracurricularType?->children ?? [])
+            ->pluck('name')
+            ->merge($extracurricularAssignments->pluck('activity_name'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
     @endphp
     <div class="max-w-5xl mx-auto space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
