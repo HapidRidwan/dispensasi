@@ -19,9 +19,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Exception as SpreadsheetReaderException;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DataImportController extends Controller
 {
@@ -88,16 +86,15 @@ class DataImportController extends Controller
         ],
     ];
 
-    public function template(string $dataset): StreamedResponse
+    public function template(string $dataset): BinaryFileResponse
     {
         abort_unless(isset(self::DATASETS[$dataset]), 404);
 
-        $spreadsheet = new Spreadsheet;
-        $spreadsheet->getActiveSheet()->fromArray([self::DATASETS[$dataset]['headers']], null, 'A1');
+        $filename = self::DATASETS[$dataset]['filename'];
 
-        return response()->streamDownload(
-            fn () => (new Xlsx($spreadsheet))->save('php://output'),
-            self::DATASETS[$dataset]['filename'],
+        return response()->download(
+            resource_path('data-import-templates/'.$filename),
+            $filename,
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }

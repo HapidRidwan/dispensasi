@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -202,19 +203,42 @@ class DataImportControllerTest extends TestCase
     {
         $admin = $this->admin();
         $templates = [
-            'students' => 'template-siswa.xlsx',
-            'teachers' => 'template-guru.xlsx',
-            'classes' => 'template-kelas.xlsx',
-            'school-signatories' => 'template-penandatangan.xlsx',
+            'students' => [
+                'filename' => 'template-siswa.xlsx',
+                'headers' => ['Nama', 'Username', 'Password', 'Email', 'NIS', 'NISN', 'Jenis Kelamin', 'Telepon', 'Alamat', 'Kelas', 'Tahun Ajaran'],
+            ],
+            'teachers' => [
+                'filename' => 'template-guru.xlsx',
+                'headers' => ['Nama', 'Username', 'Password', 'Email', 'NIP', 'Telepon', 'Jabatan'],
+            ],
+            'classes' => [
+                'filename' => 'template-kelas.xlsx',
+                'headers' => ['Nama Kelas', 'Tingkat', 'Jurusan', 'Tahun Ajaran'],
+            ],
+            'school-signatories' => [
+                'filename' => 'template-penandatangan.xlsx',
+                'headers' => ['Jabatan', 'Nama'],
+            ],
         ];
 
-        foreach ($templates as $dataset => $filename) {
+        foreach ($templates as $dataset => $template) {
             $response = $this->actingAs($admin)
                 ->get(route('admin.data-import.templates', $dataset));
 
             $response->assertOk()
-                ->assertHeader('content-disposition', 'attachment; filename='.$filename);
-            $this->assertStringStartsWith('PK', $response->streamedContent());
+                ->assertHeader('content-disposition', 'attachment; filename='.$template['filename']);
+
+            $content = $response->streamedContent();
+            $templatePath = resource_path('data-import-templates/'.$template['filename']);
+            $this->assertStringStartsWith('PK', $content);
+            $this->assertSame(file_get_contents($templatePath), $content);
+
+            $spreadsheet = IOFactory::createReader('Xlsx')->load($templatePath);
+            $this->assertSame(
+                $template['headers'],
+                $spreadsheet->getActiveSheet()->toArray(null, true, false, false)[0],
+            );
+            $spreadsheet->disconnectWorksheets();
         }
     }
 
