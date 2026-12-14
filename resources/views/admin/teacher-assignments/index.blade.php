@@ -63,7 +63,7 @@
                                             <button class="text-sm text-primary hover:underline">Kirim Notif Piket</button>
                                         </form>
                                     @endif
-                                    <form method="POST" action="{{ route('admin.teacher-assignments.destroy', $a) }}" class="inline">
+                                    <form method="POST" action="{{ route('admin.teacher-assignments.destroy', $a) }}" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus penugasan ini?')">
                                         @csrf @method('DELETE')
                                         <button class="text-sm text-red-600 hover:underline">Hapus</button>
                                     </form>
@@ -77,98 +77,98 @@
             </div>
             <div class="px-5 py-3 border-t border-line">{{ $assignments->links() }}</div>
         </div>
-    </div>
 
-    <x-ui.modal title="Tambah Penugasan" id="create-assignment" class="hidden">
-        <form method="POST" action="{{ route('admin.teacher-assignments.store') }}" class="space-y-4">
-            @csrf
-            <div class="space-y-4">
-                <div x-show="assignmentType !== 'DUTY'" x-cloak>
-                    <x-ui.select label="Guru" name="teacher_id" x-bind:required="assignmentType !== 'DUTY'" x-bind:disabled="assignmentType === 'DUTY'">
-                        <option value="">Pilih guru</option>
-                        @foreach($teachers as $t)
-                            <option value="{{ $t->id }}" @selected(old('teacher_id') == $t->id)>{{ $t->user->name }}</option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
-                <x-ui.select label="Jenis Tugas" name="assignment_type" required x-model="assignmentType">
-                    <option value="HOMEROOM">Wali Kelas</option>
-                    <option value="DUTY">Guru Piket</option>
-                    <option value="EXTRACURRICULAR">Pembina Ekstrakurikuler</option>
-                    <option value="OTHER">Lainnya</option>
-                </x-ui.select>
-                <div x-show="assignmentType === 'HOMEROOM'" x-cloak>
-                    <x-ui.select class="mt-4" label="Kelas (tahun ajaran)" name="class_id">
-                        <option value="">Pilih kelas</option>
-                        @foreach($classes as $class)
-                            <option value="{{ $class->id }}" @selected(old('class_id') == $class->id)>{{ $class->name }} ({{ $class->academic_year }})</option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
-                <div x-show="assignmentType === 'EXTRACURRICULAR'" x-cloak>
-                    <x-ui.input class="mt-4" label="Nama Ekstrakurikuler / Organisasi" name="activity_name" list="extracurricular-activity-options" :value="old('activity_name')" x-bind:required="assignmentType === 'EXTRACURRICULAR'" x-bind:disabled="assignmentType !== 'EXTRACURRICULAR'" placeholder="Contoh: OSIS, Pramuka, PMR, Paskibra, Futsal" />
-                    <datalist id="extracurricular-activity-options">
-                        @foreach($activityOptions as $activityOption)
-                            <option value="{{ $activityOption }}"></option>
-                        @endforeach
-                    </datalist>
-                </div>
-                <div x-show="assignmentType === 'DUTY'" x-cloak class="mt-4 space-y-4">
-                    <div>
-                        <label for="teacher_ids" class="block text-sm font-medium text-ink">Guru Piket</label>
-                        <select id="teacher_ids" name="teacher_ids[]" multiple size="5" x-bind:required="assignmentType === 'DUTY'" x-bind:disabled="assignmentType !== 'DUTY'" class="mt-1 block w-full rounded-lg border-line text-sm">
+        <x-ui.modal title="Tambah Penugasan" id="create-assignment" class="hidden">
+            <form method="POST" action="{{ route('admin.teacher-assignments.store') }}" class="space-y-4">
+                @csrf
+                <div class="space-y-4">
+                    <div x-show="assignmentType !== 'DUTY'" x-cloak>
+                        <x-ui.select label="Guru" name="teacher_id" x-bind:required="assignmentType !== 'DUTY'" x-bind:disabled="assignmentType === 'DUTY'">
+                            <option value="">Pilih guru</option>
                             @foreach($teachers as $t)
-                                <option value="{{ $t->id }}" @selected(in_array((string) $t->id, $oldTeacherIds, true))>{{ $t->user->name }}</option>
+                                <option value="{{ $t->id }}" @selected(old('teacher_id') == $t->id)>{{ $t->user->name }}</option>
                             @endforeach
-                        </select>
-                        <p class="mt-1 text-xs text-muted">Pilih satu atau beberapa guru untuk jadwal yang sama.</p>
-                        @error('teacher_ids')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-                        @error('teacher_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                        </x-ui.select>
                     </div>
-                    <x-ui.select label="Hari Piket" name="day_of_week">
-                        <option value="">Pilih hari</option>
-                        @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)
-                            <option value="{{ $day }}" @selected(old('day_of_week') === $day)>{{ $day }}</option>
-                        @endforeach
+                    <x-ui.select label="Jenis Tugas" name="assignment_type" required x-model="assignmentType">
+                        <option value="HOMEROOM">Wali Kelas</option>
+                        <option value="DUTY">Guru Piket</option>
+                        <option value="EXTRACURRICULAR">Pembina Ekstrakurikuler</option>
+                        <option value="OTHER">Lainnya</option>
                     </x-ui.select>
-                    <div class="grid grid-cols-2 gap-3">
-                        <x-ui.input label="Mulai" name="start_time" type="time" :value="old('start_time')" />
-                        <x-ui.input label="Selesai" name="end_time" type="time" :value="old('end_time')" />
+                    <div x-show="assignmentType === 'HOMEROOM'" x-cloak>
+                        <x-ui.select class="mt-4" label="Kelas (tahun ajaran)" name="class_id">
+                            <option value="">Pilih kelas</option>
+                            @foreach($classes as $class)
+                                <option value="{{ $class->id }}" @selected(old('class_id') == $class->id)>{{ $class->name }} ({{ $class->academic_year }})</option>
+                            @endforeach
+                        </x-ui.select>
                     </div>
-                    @error('day_of_week')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-                    @error('start_time')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-                    @error('end_time')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                    <div x-show="assignmentType === 'EXTRACURRICULAR'" x-cloak>
+                        <x-ui.input class="mt-4" label="Nama Ekstrakurikuler / Organisasi" name="activity_name" list="extracurricular-activity-options" :value="old('activity_name')" x-bind:required="assignmentType === 'EXTRACURRICULAR'" x-bind:disabled="assignmentType !== 'EXTRACURRICULAR'" placeholder="Contoh: OSIS, Pramuka, PMR, Paskibra, Futsal" />
+                        <datalist id="extracurricular-activity-options">
+                            @foreach($activityOptions as $activityOption)
+                                <option value="{{ $activityOption }}"></option>
+                            @endforeach
+                        </datalist>
+                    </div>
+                    <div x-show="assignmentType === 'DUTY'" x-cloak class="mt-4 space-y-4">
+                        <div>
+                            <label for="teacher_ids" class="block text-sm font-medium text-ink">Guru Piket</label>
+                            <select id="teacher_ids" name="teacher_ids[]" multiple size="5" x-bind:required="assignmentType === 'DUTY'" x-bind:disabled="assignmentType !== 'DUTY'" class="mt-1 block w-full rounded-lg border-line text-sm">
+                                @foreach($teachers as $t)
+                                    <option value="{{ $t->id }}" @selected(in_array((string) $t->id, $oldTeacherIds, true))>{{ $t->user->name }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-muted">Pilih satu atau beberapa guru untuk jadwal yang sama.</p>
+                            @error('teacher_ids')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                            @error('teacher_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <x-ui.select label="Hari Piket" name="day_of_week">
+                            <option value="">Pilih hari</option>
+                            @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)
+                                <option value="{{ $day }}" @selected(old('day_of_week') === $day)>{{ $day }}</option>
+                            @endforeach
+                        </x-ui.select>
+                        <div class="grid grid-cols-2 gap-3">
+                            <x-ui.input label="Mulai" name="start_time" type="time" :value="old('start_time')" />
+                            <x-ui.input label="Selesai" name="end_time" type="time" :value="old('end_time')" />
+                        </div>
+                        @error('day_of_week')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                        @error('start_time')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                        @error('end_time')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
                 </div>
-            </div>
-            @error('class_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-            <div class="flex justify-end gap-3">
-                <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-assignment').classList.add('hidden')">Batal</x-ui.button>
-                <x-ui.button type="submit">Simpan</x-ui.button>
-            </div>
-        </form>
-    </x-ui.modal>
+                @error('class_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                <div class="flex justify-end gap-3">
+                    <x-ui.button type="button" variant="secondary" onclick="document.getElementById('create-assignment').classList.add('hidden')">Batal</x-ui.button>
+                    <x-ui.button type="submit">Simpan</x-ui.button>
+                </div>
+            </form>
+        </x-ui.modal>
 
-    @foreach($assignments as $assignment)
-        @if($assignment->assignment_type === 'DUTY')
-            <x-ui.modal title="Edit Penugasan Guru Piket" id="edit-assignment-{{ $assignment->id }}" class="hidden">
-                <form method="POST" action="{{ route('admin.teacher-assignments.update', $assignment) }}" class="space-y-4">
-                    @csrf
-                    @method('PUT')
-                    <x-ui.select label="Hari Piket" name="day_of_week" required>
-                        @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)
-                            <option value="{{ $day }}" @selected($assignment->day_of_week === $day)>{{ $day }}</option>
-                        @endforeach
-                    </x-ui.select>
-                    <div class="grid grid-cols-2 gap-3">
-                        <x-ui.input label="Mulai" name="start_time" type="time" :value="$assignment->start_time" required />
-                        <x-ui.input label="Selesai" name="end_time" type="time" :value="$assignment->end_time" required />
-                    </div>
-                    <div class="flex justify-end gap-3">
-                        <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-assignment-{{ $assignment->id }}').classList.add('hidden')">Batal</x-ui.button>
-                        <x-ui.button type="submit">Simpan Perubahan</x-ui.button>
-                    </div>
-                </form>
-            </x-ui.modal>
-        @endif
-    @endforeach
+        @foreach($assignments as $assignment)
+            @if($assignment->assignment_type === 'DUTY')
+                <x-ui.modal title="Edit Penugasan Guru Piket" id="edit-assignment-{{ $assignment->id }}" class="hidden">
+                    <form method="POST" action="{{ route('admin.teacher-assignments.update', $assignment) }}" class="space-y-4">
+                        @csrf
+                        @method('PUT')
+                        <x-ui.select label="Hari Piket" name="day_of_week" required>
+                            @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $day)
+                                <option value="{{ $day }}" @selected($assignment->day_of_week === $day)>{{ $day }}</option>
+                            @endforeach
+                        </x-ui.select>
+                        <div class="grid grid-cols-2 gap-3">
+                            <x-ui.input label="Mulai" name="start_time" type="time" :value="$assignment->start_time" required />
+                            <x-ui.input label="Selesai" name="end_time" type="time" :value="$assignment->end_time" required />
+                        </div>
+                        <div class="flex justify-end gap-3">
+                            <x-ui.button type="button" variant="secondary" onclick="document.getElementById('edit-assignment-{{ $assignment->id }}').classList.add('hidden')">Batal</x-ui.button>
+                            <x-ui.button type="submit">Simpan Perubahan</x-ui.button>
+                        </div>
+                    </form>
+                </x-ui.modal>
+            @endif
+        @endforeach
+    </div>
 </x-app-layout>

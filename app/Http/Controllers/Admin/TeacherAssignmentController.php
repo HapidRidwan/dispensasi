@@ -130,10 +130,9 @@ class TeacherAssignmentController extends Controller
 
     public function destroy(TeacherAssignment $teacherAssignment, NotificationService $notifications): RedirectResponse
     {
-        $teacherAssignment->update(['is_active' => false]);
-
         $notifications->notifyTeacherAssignmentChanged($teacherAssignment, 'removed');
+        $teacherAssignment->delete();
 
-        return back()->with('status', 'Penugasan dinonaktifkan.');
+        return back()->with('status', 'Penugasan berhasil dihapus.');
     }
 }
