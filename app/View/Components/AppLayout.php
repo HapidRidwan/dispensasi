@@ -20,7 +20,7 @@ class AppLayout extends Component
         $routeName = request()->route()?->getName() ?? '';
 
         return match ($routeName) {
-            'admin.dashboard', 'guru.dashboard', 'siswa.dashboard' => 'Dashboard',
+            'admin.dashboard', 'guru.dashboard', 'siswa.dashboard' => 'Dashboard Dispensasi SMK Informatika Sumedang',
             'piket.dashboard' => 'Dashboard Piket',
             'admin.dispensations.index' => 'Semua Pengajuan',
             'admin.dispensations.create' => 'Buat Dispensasi Siswa',
